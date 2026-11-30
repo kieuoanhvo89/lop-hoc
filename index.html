@@ -971,6 +971,17 @@ const WS_CSS = `
 #wspv .wsbar{position:sticky;top:0;z-index:2;background:#1c2333;color:#fff;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font:15px system-ui,sans-serif}
 #wspv .wsbar button{border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;background:#2563eb;color:#fff}#wspv .wsbar button.s{background:#374151}
 #wspv .wspages{padding:14px 8px}#wspv .wspages .wsp{zoom:var(--wsz,.8)}
+
+.wsp .wpr.fx{flex:0 0 auto}.wsp .wl.fx{flex:none}
+.wsp .wpt{font-style:italic;color:#555;font-size:10.5pt}.wsp .wt .wpts{font-weight:400;font-size:10.5pt;color:#333}
+.wsp .wxo{display:grid;gap:.6mm 4mm;margin-top:1mm;font-size:12pt}.wsp .wxo.xo4{grid-template-columns:repeat(4,1fr)}.wsp .wxo.xo2{grid-template-columns:repeat(2,1fr)}.wsp .wxo.xo1{grid-template-columns:1fr}.wsp .wxo b{color:#1b3a7a;margin-right:1mm}
+.wsp .wxh{display:flex;align-items:stretch;gap:4mm;border-bottom:.5mm solid #1b3a7a;padding-bottom:2mm;margin-bottom:2mm;flex:0 0 auto}
+.wsp .wxl{width:34mm;text-align:center;font-size:9pt;color:#1b3a7a;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm}.wsp .wxl img{width:17mm;height:17mm;object-fit:contain}
+.wsp .wxm{flex:1;text-align:center;display:flex;flex-direction:column;justify-content:center}.wsp .wxt{font-size:15pt;font-weight:700;line-height:1.2;text-transform:uppercase}.wsp .wxs{font-size:10.5pt;color:#333}
+.wsp .wxc{width:24mm;border:.5mm solid #1b3a7a;border-radius:2mm;text-align:center;font-size:9pt;display:flex;flex-direction:column;justify-content:center}.wsp .wxc b{font-size:20pt;color:#1b3a7a;line-height:1.1}
+.wsp .wxn{flex:0 0 auto;display:flex;justify-content:space-between;align-items:flex-end;font-size:10.5pt;margin-bottom:2.5mm}.wsp .wxpt{border:.4mm solid #444;padding:1mm 4mm;min-width:36mm}
+.wsp .wk{display:grid;grid-template-columns:repeat(5,1fr);gap:.8mm 3mm;margin:1mm 0 2mm}.wsp .wk span b{color:#1b3a7a}
+.wsp table.wmx{width:100%;border-collapse:collapse;font-size:10.5pt;margin-top:2mm}.wsp .wmx th,.wsp .wmx td{border:.3mm solid #666;padding:1.2mm 2mm;text-align:center}.wsp .wmx th{background:#e8effc}.wsp .wmx td:first-child{text-align:left}
 @media print{body>*:not(#wspv){display:none!important}html,body{background:#fff!important;overflow:visible!important;height:auto!important}
 html body>#wspv{position:static!important;background:#fff!important;overflow:visible!important;padding:0!important;display:block!important}#wspv .wsbar{display:none!important}
 #wspv .wspages{padding:0!important}#wspv .wspages .wsp,.wspages .wsp{zoom:1!important;margin:0!important;box-shadow:none!important}
@@ -983,62 +994,137 @@ function wsFigOK(f) {
   if (!f || typeof f !== "object" || !f.type || f.type === "widget") return null;
   try { if (f.type === "func" && typeof funcPrep === "function") funcPrep(f); const r = renderFigure(f); return r && r.svg ? f : null; } catch (e) { return null; }
 }
-/* Làm sạch / chuẩn hóa dữ liệu bài tập (từ AI hoặc từ file .json). mf: hàm đổi chỉ số (S_1 → S₁) nếu có */
+/* ---- chế độ dòng kẻ: 0 = không chừa, N = N dòng, "auto" = chừa kín phần trang còn lại ---- */
+function wsLinesIn(v) { if (v === false || v === 0 || v === "0") return 0; if (v === true || v == null || v === "" || v === "auto") return "auto"; const n = Math.round(+v); return n > 0 ? Math.min(30, n) : "auto"; }
+const wsLn = (ws, t) => t && t.lines != null ? wsLinesIn(t.lines) : wsLinesIn(ws.lines);
+function wsSplitOpts(q) {
+  const ls = q.split("\n"), ix = ls.findIndex(l => /^\s*A[.)]\s/.test(l));
+  if (ix >= 0) { const os = []; let ok = true; for (let i = ix; i < ls.length; i++) { const m = ls[i].match(/^\s*([A-F])[.)]\s*(.*)$/); if (m) os.push(m[2].trim()); else if (os.length) os[os.length - 1] += " " + ls[i].trim(); else ok = false; } if (ok && os.length >= 2) return { q: ls.slice(0, ix).join("\n").trim(), opts: os }; }
+  const m = q.match(/^([\s\S]*?)\s*A[.)]\s*([\s\S]*?)\s+B[.)]\s*([\s\S]*?)\s+C[.)]\s*([\s\S]*?)\s+D[.)]\s*([\s\S]*)$/);
+  return m ? { q: m[1].trim(), opts: [m[2], m[3], m[4], m[5]].map(x => x.trim()) } : null;
+}
+const wsNum = (v, a, b, d, r) => { const n = +v; return isFinite(n) && v !== "" && v != null ? Math.min(b, Math.max(a, r ? Math.round(n) : Math.round(n * 100) / 100)) : d; };
+/* Làm sạch / chuẩn hóa dữ liệu bài tập hoặc đề kiểm tra (từ AI hoặc từ file .json). mf: hàm đổi chỉ số (S_1 → S₁) nếu có */
 function wsClean(d, mf) {
   mf = mf || (x => x);
   if (!d || typeof d !== "object") throw new Error("không phải bài tập");
   const src = Array.isArray(d.types) ? d.types : Array.isArray(d.dang) ? d.dang : null;
   if (!src) throw new Error("không thấy danh sách dạng bài");
-  const types = src.slice(0, 12).map(t => ({
-    name: mf(wsT(t && (t.name || t.ten), 140)) || "Dạng bài",
-    intro: mf(wsT(t && (t.intro || t.huongdan), 400)),
-    probs: (Array.isArray(t && (t.probs || t.bai)) ? (t.probs || t.bai) : []).slice(0, 60).map(p => ({
-      q: mf(wsT(p && (p.q || p.de), 1800)),
-      fig: wsFigOK(p && p.fig),
-      ans: mf(wsT(p && (p.ans || p.dapan), 500)),
-      sol: mf(wsT(p && (p.sol || p.loigiai), 1500))
-    })).filter(p => p.q)
-  })).filter(t => t.probs.length);
+  const ex = d.exam && typeof d.exam === "object" ? { mins: wsNum(d.exam.mins, 5, 240, 45, true), total: wsNum(d.exam.total, 1, 100, 10), codes: wsNum(d.exam.codes, 1, 4, 1, true), matrix: d.exam.matrix !== false } : null;
+  const types = src.slice(0, 12).map(t => {
+    const kind = t && ["mcq", "short", "essay"].includes(t.kind) ? t.kind : (ex ? "essay" : undefined);
+    return {
+      name: mf(wsT(t && (t.name || t.ten), 140)) || "Dạng bài",
+      intro: mf(wsT(t && (t.intro || t.huongdan), 400)),
+      kind, lines: t && t.lines != null && t.lines !== "" ? wsLinesIn(t.lines) : undefined,
+      probs: (Array.isArray(t && (t.probs || t.bai)) ? (t.probs || t.bai) : []).slice(0, 60).map(p => {
+        let q = mf(wsT(p && (p.q || p.de), 1800)), opts = Array.isArray(p && p.opts) ? p.opts.slice(0, 6).map(x => mf(wsT(x, 300))).filter(Boolean) : [];
+        if (kind === "mcq" && opts.length < 2) { const sp = wsSplitOpts(q); if (sp) { q = sp.q; opts = sp.opts.map(x => mf(wsT(x, 300))); } }
+        if (kind !== "mcq" && opts.length < 2) opts = [];
+        let ans = mf(wsT(p && (p.ans || p.dapan), 500)); if (kind === "mcq") { const m = ans.match(/^\s*([A-F])\b/i); if (m) ans = m[1].toUpperCase(); }
+        const lv = String(p && p.lvl || "").toUpperCase();
+        return { q, opts, fig: wsFigOK(p && p.fig), ans, sol: mf(wsT(p && (p.sol || p.loigiai), 1500)), pts: wsNum(p && p.pts, 0, 20, 0), lvl: ["NB", "TH", "VD", "VDC"].includes(lv) ? lv : "" };
+      }).filter(p => p.q)
+    };
+  }).filter(t => t.probs.length);
   if (!types.length) throw new Error("chưa có bài nào");
   return {
-    kind: "worksheet", v: 1,
-    title: mf(wsT(d.title, 150)) || "Bài tập luyện tập", topic: wsT(d.topic, 120), subject: wsT(d.subject, 60), grade: wsT(d.grade, 60),
+    kind: "worksheet", v: ex ? 2 : 1, exam: ex,
+    title: mf(wsT(d.title, 150)) || (ex ? "Đề kiểm tra" : "Bài tập luyện tập"), topic: wsT(d.topic, 120), subject: wsT(d.subject, 60), grade: wsT(d.grade, 60),
     footer: wsT(d.footer, 200), brand: wsT(d.brand, 100), logo: wsLogoOK(d.logo) ? d.logo : "",
-    lines: d.lines === false || d.lines === 0 ? false : true, types
+    lines: wsLinesIn(d.lines), types
   };
 }
 const wsCount = ws => ws.types.reduce((n, t) => n + t.probs.length, 0);
 function wsFigHtml(f) { if (!f) return ""; const r = renderFigure(f); return r && r.svg ? `<div class="wfig">${r.svg}</div>` : ""; }
 const wsBig = p => !!p.fig || p.q.length > 330;
-/* Chia bài vào các trang: bài có hình / đề dài → 1 bài một trang; còn lại 2 bài một trang */
+/* Ước lượng chiều cao (mm) để xếp bài vào trang */
+const WS_LH = 5.9, WS_LN = 8.8;
+const wsQL = s => String(s || "").split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 84)), 0);
+const wsOptsK = o => { const m = Math.max(...o.map(x => x.length)); return m <= 22 && o.length <= 4 ? 4 : m <= 46 ? 2 : 1; };
+const wsOptsL = o => { const k = wsOptsK(o); return k === 4 ? 1 : k === 2 ? Math.ceil(o.length / 2) : o.length; };
+const wsPH = (p, L) => 3.5 + wsQL(p.q) * WS_LH + (p.opts && p.opts.length ? wsOptsL(p.opts) * WS_LH + 1 : 0) + (p.fig ? 58 : 0) + (L > 0 ? L * WS_LN + 2 : 0);
+function wsPack(items, hf, c1, c2) { const pg = []; let cur = [], used = 0, cap = c1; items.forEach(it => { const h = hf(it); if (cur.length && used + h > cap) { pg.push(cur); cur = []; used = 0; cap = c2; } cur.push(it); used += h; }); if (cur.length) pg.push(cur); return pg; }
+function wsOptsHtml(o) { return o && o.length ? `<div class="wxo xo${wsOptsK(o)}">${o.map((x, i) => `<span><b>${String.fromCharCode(65 + i)}.</b>${wsE(x)}</span>`).join("")}</div>` : ""; }
+/* Chia bài vào các trang (chế độ "tự động"): bài có hình / đề dài → 1 bài một trang; còn lại 2 bài một trang */
 function wsChunks(probs) {
   const out = []; let cur = [];
   probs.forEach((p, i) => { p.no = i + 1; if (wsBig(p)) { if (cur.length) { out.push(cur); cur = []; } out.push([p]); } else { cur.push(p); if (cur.length === 2) { out.push(cur); cur = []; } } });
   if (cur.length) out.push(cur); return out;
 }
+const wsPt = v => String(Math.round(v * 100) / 100).replace(".", ",");
+/* Khung trang chung: head = HTML đầu trang, rows = mảng nội dung, foot = chữ bên phải chân trang */
+function wsShell(head, top, body, footL, footR) { return `<div class="wsp">${head}${top}${body}<div class="wf"><span>${wsE(footL)}</span><span>${wsE(footR)}</span></div></div>`; }
+function wsHead(ws, o, sub) { const logo = wsLogoOK(o.logo) ? o.logo : ws.logo, brand = o.brand != null ? o.brand : ws.brand;
+  return `<div class="wh">${logo ? `<img src="${logo}" alt="">` : ""}<div class="wm">${brand ? `<div class="wb1">${wsE(brand)}</div>` : ""}<div class="wb2">${wsE(sub || ws.title)}</div><div class="wb3">${[ws.topic && "Chủ đề: " + ws.topic, ws.subject, ws.grade].filter(Boolean).map(wsE).join(" · ")}</div></div><div class="wn">Họ và tên: ${o.who ? "<b>" + wsE(o.who) + "</b>" : "………………………"}<br>Lớp: ………… Ngày: …………</div></div>`; }
 /* Trả về chuỗi HTML các trang A4. o.ans: kèm trang đáp án. o.logo / o.brand ghi đè */
-function wsPages(ws, o) {
-  o = o || {}; const logo = wsLogoOK(o.logo) ? o.logo : ws.logo, brand = o.brand != null ? o.brand : ws.brand, foot = ws.footer;
-  const pages = []; // mỗi phần tử: {body, type}
-  const shell = (bodyHtml, extraTop) => ({ bodyHtml, extraTop: extraTop || "" });
+function wsPages(ws, o) { o = o || {}; return ws.exam ? wsExamPages(ws, o) : wsSheetPages(ws, o); }
+function wsSheetPages(ws, o) {
+  const pages = [];
   ws.types.forEach((t, ti) => {
-    wsChunks(t.probs).forEach((ch, ci) => {
-      const lines = ws.lines !== false;
+    const L = wsLn(ws, t), intro = t.intro ? wsQL(t.intro) * 5 : 0;
+    const chunks = L === "auto" ? wsChunks(t.probs) : (t.probs.forEach((p, i) => p.no = i + 1), wsPack(t.probs, p => wsPH(p, L), 220 - intro, 232));
+    chunks.forEach((ch, ci) => {
       const top = ci === 0 ? `<div class="wt">DẠNG ${ti + 1}: ${wsE(t.name)}${t.intro ? `<small>${wsE(t.intro)}</small>` : ""}</div>` : `<div class="wc">Dạng ${ti + 1}: ${wsE(t.name)} (tiếp theo)</div>`;
-      const body = ch.map(p => `<div class="wpr"><div class="wq"><b class="wno">Bài ${p.no}.</b>${wsE(p.q).replace(/\n/g, "<br>")}${wsFigHtml(p.fig)}</div><div class="${lines ? "wl" : "wnl"}"></div></div>`).join("");
-      pages.push(shell(`<div class="wbody">${body}</div>`, top));
+      const body = ch.map(p => `<div class="wpr${L === "auto" ? "" : " fx"}"><div class="wq"><b class="wno">Bài ${p.no}.</b>${wsE(p.q).replace(/\n/g, "<br>")}${wsFigHtml(p.fig)}${wsOptsHtml(p.opts)}</div>${L === 0 ? "" : `<div class="wl${L === "auto" ? "" : " fx"}"${L === "auto" ? "" : ` style="height:${L * WS_LN}mm"`}></div>`}</div>`).join("");
+      pages.push({ top, body: `<div class="wbody">${body}</div>` });
     });
   });
   if (o.ans) {
     const items = []; const H = it => it.h ? 9 : (Math.ceil((((it.a || "").length) + 9) / 88) + (it.s ? Math.ceil((it.s.length + 12) / 90) : 0)) * 5.45 + 1.5;
     ws.types.forEach((t, ti) => { items.push({ h: `Dạng ${ti + 1}: ${t.name}` }); t.probs.forEach((p, i) => { if (!p.ans && !p.sol) return; items.push({ no: i + 1, a: p.ans, s: p.sol }); }); });
-    let cur = [], used = 0; const aps = [], CAP = [226, 234];
-    items.forEach(it => { const h = H(it); if (used + h > CAP[aps.length ? 1 : 0] && cur.length) { aps.push(cur); cur = []; used = 0; } cur.push(it); used += h; });
-    if (cur.length) aps.push(cur);
-    aps.forEach((a, k) => pages.push(shell(`<div class="wa">${a.map(it => it.h ? `<h4>${wsE(it.h)}</h4>` : `<div class="wai"><b>Bài ${it.no}:</b> ${wsE(it.a || "")}${it.s ? `<br><i>Lời giải: ${wsE(it.s)}</i>` : ""}</div>`).join("")}</div>`, k === 0 ? `<div class="wt">ĐÁP ÁN</div>` : `<div class="wc">Đáp án (tiếp theo)</div>`)));
+    wsPack(items, H, 226, 234).forEach((a, k) => pages.push({ top: k === 0 ? `<div class="wt">ĐÁP ÁN</div>` : `<div class="wc">Đáp án (tiếp theo)</div>`, body: `<div class="wa">${a.map(it => it.h ? `<h4>${wsE(it.h)}</h4>` : `<div class="wai"><b>Bài ${it.no}:</b> ${wsE(it.a || "")}${it.s ? `<br><i>Lời giải: ${wsE(it.s)}</i>` : ""}</div>`).join("")}</div>` }));
   }
-  const n = pages.length, who = ws.grade ? ws.grade : "";
-  return pages.map((p, i) => `<div class="wsp"><div class="wh">${logo ? `<img src="${logo}" alt="">` : ""}<div class="wm">${brand ? `<div class="wb1">${wsE(brand)}</div>` : ""}<div class="wb2">${wsE(ws.title)}</div><div class="wb3">${[ws.topic && "Chủ đề: " + ws.topic, ws.subject, who].filter(Boolean).map(wsE).join(" · ")}</div></div><div class="wn">Họ và tên: ${o.who ? "<b>" + wsE(o.who) + "</b>" : "………………………"}<br>Lớp: ………… Ngày: …………</div></div>${p.extraTop}${p.bodyHtml}<div class="wf"><span>${wsE(foot)}</span><span>Trang ${i + 1}/${n}</span></div></div>`).join("");
+  const n = pages.length;
+  return pages.map((p, i) => wsShell(wsHead(ws, o), p.top, p.body, ws.footer, `Trang ${i + 1}/${n}`)).join("");
+}
+/* ---- Đề kiểm tra ---- */
+const WS_CODES = ["A", "B", "C", "D"], WS_LV = { NB: "Nhận biết", TH: "Thông hiểu", VD: "Vận dụng", VDC: "Vận dụng cao" };
+function wsRng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function wsShuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+/* Mã đề k (0 = gốc): đảo thứ tự câu trắc nghiệm / điền đáp án và đảo phương án, đáp án tự đổi theo */
+function wsVariant(ws, k) {
+  if (!k) return ws; const r = wsRng(1234 + k * 7919);
+  return { ...ws, types: ws.types.map(t => { const pr = t.probs.map(p => ({ ...p, opts: p.opts ? p.opts.slice() : [] })); if (t.kind === "mcq" || t.kind === "short") wsShuffle(pr, r);
+    pr.forEach(p => { if (t.kind === "mcq" && p.opts.length > 1) { const m = String(p.ans || "").match(/^[A-F]/); if (m) { const ci = m[0].charCodeAt(0) - 65; if (ci < p.opts.length) { const ix = p.opts.map((_, i) => i); wsShuffle(ix, r); p.ans = String.fromCharCode(65 + ix.indexOf(ci)); p.opts = ix.map(i => p.opts[i]); } } } });
+    return { ...t, probs: pr }; }) };
+}
+const wsEL = t => t.kind === "essay" ? (typeof t.lines === "number" ? t.lines : t.lines === 0 ? 0 : 6) : 0;
+function wsMatrix(ws) {
+  const rows = ws.types.map(t => { const c = { NB: 0, TH: 0, VD: 0, VDC: 0, none: 0 }; let pt = 0; t.probs.forEach(p => { c[p.lvl || "none"]++; pt += +p.pts || 0; }); return { name: t.name, kind: t.kind, n: t.probs.length, c, pt }; });
+  const tot = { n: 0, NB: 0, TH: 0, VD: 0, VDC: 0, none: 0, pt: 0 }; rows.forEach(r => { tot.n += r.n; tot.pt += r.pt; ["NB", "TH", "VD", "VDC", "none"].forEach(k => tot[k] += r.c[k]); });
+  const KN = { mcq: "Trắc nghiệm", short: "Điền đáp án", essay: "Tự luận" };
+  const lvl = ["NB", "TH", "VD", "VDC"], has = tot.none < tot.n;
+  return `<div class="wt">MA TRẬN ĐỀ KIỂM TRA <small>(dành cho giáo viên)</small></div><table class="wmx"><tr><th>Phần</th><th>Loại</th><th>Số câu</th>${has ? lvl.map(k => `<th>${WS_LV[k]}</th>`).join("") : ""}<th>Điểm</th></tr>${rows.map(r => `<tr><td>${wsE(r.name)}</td><td>${KN[r.kind] || ""}</td><td>${r.n}</td>${has ? lvl.map(k => `<td>${r.c[k] || ""}</td>`).join("") : ""}<td>${wsPt(r.pt)}</td></tr>`).join("")}<tr><th colspan="2">Tổng</th><th>${tot.n}</th>${has ? lvl.map(k => `<th>${tot[k]}</th>`).join("") : ""}<th>${wsPt(tot.pt)}</th></tr>${has ? `<tr><td colspan="3">Tỉ lệ</td>${lvl.map(k => `<td>${tot.n ? Math.round(tot[k] * 100 / tot.n) : 0}%</td>`).join("")}<td>${ws.exam && ws.exam.total ? Math.round(tot.pt * 100 / ws.exam.total) + "%" : ""}</td></tr>` : ""}</table>`;
+}
+function wsExamHead(ws, o, code) {
+  const x = ws.exam, logo = wsLogoOK(o.logo) ? o.logo : ws.logo, brand = o.brand != null ? o.brand : ws.brand;
+  return `<div class="wxh"><div class="wxl">${logo ? `<img src="${logo}" alt="">` : ""}${brand ? `<div>${wsE(brand)}</div>` : ""}</div><div class="wxm"><div class="wxt">${wsE(ws.title)}</div><div class="wxs">${[ws.subject && "Môn: " + ws.subject, ws.grade, ws.topic].filter(Boolean).map(wsE).join(" · ")}</div><div class="wxs">Thời gian làm bài: <b>${x.mins} phút</b> (không kể thời gian phát đề)</div></div>${x.codes > 1 ? `<div class="wxc"><span>Mã đề</span><b>${code}</b></div>` : ""}</div><div class="wxn"><span>Họ và tên: ${o.who ? "<b>" + wsE(o.who) + "</b>" : "………………………………"} &nbsp; Lớp: …………</span><span class="wxpt">Điểm: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/ ${wsPt(x.total)}</span></div>`;
+}
+function wsExamPaper(ws, k, o) {
+  const v = wsVariant(ws, k), code = WS_CODES[k], units = []; let no = 0, headHtml = "", headH = 0;
+  v.types.forEach(t => {
+    const pts = t.probs.reduce((s, p) => s + (+p.pts || 0), 0), L = wsEL(t);
+    headHtml = `<div class="wt">${wsE(t.name)}${pts ? ` <span class="wpts">(${wsPt(pts)} điểm)</span>` : ""}${t.intro ? `<small>${wsE(t.intro)}</small>` : ""}</div>`; headH = 11 + (t.intro ? wsQL(t.intro) * 5 : 0);
+    t.probs.forEach(p => { no++; const h = wsPH(p, L);
+      units.push({ h: h + headH, html: headHtml + `<div class="wpr fx"><div class="wq"><b class="wno">Câu ${no}.</b> ${p.pts ? `<i class="wpt">(${wsPt(p.pts)} điểm)</i> ` : ""}${wsE(p.q).replace(/\n/g, "<br>")}${wsFigHtml(p.fig)}${wsOptsHtml(p.opts)}</div>${L ? `<div class="wl fx" style="height:${L * WS_LN}mm"></div>` : ""}</div>` });
+      headHtml = ""; headH = 0; });
+  });
+  const pg = wsPack(units, u => u.h, 190, 234), n = pg.length;
+  return pg.map((u, i) => wsShell(i === 0 ? wsExamHead(ws, o, code) : `<div class="wh">${ws.logo || o.logo ? `<img src="${wsLogoOK(o.logo) ? o.logo : ws.logo}" alt="">` : ""}<div class="wm"><div class="wb2">${wsE(ws.title)}</div><div class="wb3">${ws.exam.codes > 1 ? "Mã đề " + code + " · " : ""}Thời gian: ${ws.exam.mins} phút</div></div><div class="wn">Họ và tên: ${o.who ? "<b>" + wsE(o.who) + "</b>" : "………………………"}</div></div>`, "", `<div class="wbody">${u.map(x => x.html).join("")}</div>`, ws.footer, (ws.exam.codes > 1 ? "Mã đề " + code + " · " : "") + `Trang ${i + 1}/${n}`));
+}
+function wsExamKey(ws, k, o) {
+  const v = wsVariant(ws, k), code = WS_CODES[k], items = []; let no = 0;
+  const H = it => it.h ? 9 : it.g ? Math.ceil(it.g.length / 10) * 6.2 + 4 : (Math.ceil(((it.a || "").length + 20) / 88) + (it.s ? Math.ceil((it.s.length + 16) / 90) : 0)) * 5.45 + 1.5;
+  v.types.forEach(t => { items.push({ h: t.name }); if (t.kind === "mcq") { items.push({ g: t.probs.map(p => { no++; return `<span><b>Câu ${no}:</b> ${wsE(p.ans || "?")}</span>`; }) }); } else t.probs.forEach(p => { no++; items.push({ no, a: p.ans, s: p.sol, pts: p.pts }); }); });
+  const pg = wsPack(items, H, 200, 232), n = pg.length;
+  return pg.map((a, i) => wsShell(wsHead(ws, o, "ĐÁP ÁN VÀ BIỂU ĐIỂM" + (ws.exam.codes > 1 ? " · MÃ ĐỀ " + code : "")), i === 0 ? `<div class="wt">${wsE(ws.title)}</div>` : `<div class="wc">Đáp án (tiếp theo)</div>`, `<div class="wa">${a.map(it => it.h ? `<h4>${wsE(it.h)}</h4>` : it.g ? `<div class="wk">${it.g.join("")}</div>` : `<div class="wai"><b>Câu ${it.no}${it.pts ? " (" + wsPt(it.pts) + " điểm)" : ""}:</b> ${wsE(it.a || "")}${it.s ? `<br><i>Biểu điểm / lời giải: ${wsE(it.s)}</i>` : ""}</div>`).join("")}</div>`, ws.footer, `Đáp án${ws.exam.codes > 1 ? " mã " + code : ""} · Trang ${i + 1}/${n}`));
+}
+function wsExamPages(ws, o) {
+  const n = ws.exam.codes || 1, ks = o.code != null ? [Math.abs(o.code) % n] : Array.from({ length: n }, (_, k) => k), out = [];
+  ks.forEach(k => out.push(...wsExamPaper(ws, k, o)));
+  if (o.ans) { ks.forEach(k => out.push(...wsExamKey(ws, k, o))); if (o.matrix !== false) out.push(wsShell(wsHead(ws, o, "MA TRẬN ĐỀ"), "", `<div class="wa">${wsMatrix(ws)}</div>`, ws.footer, "Ma trận")); }
+  return out.join("");
 }
 function wsStyle() { if (!document.getElementById("wsstyle")) { const s = document.createElement("style"); s.id = "wsstyle"; s.textContent = WS_CSS; document.head.appendChild(s); } }
 /* Xem trước toàn màn hình + nút In / Lưu PDF */
@@ -1953,7 +2039,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1795969053";
+const BUILD="1795998788";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
@@ -2329,7 +2415,8 @@ async function studentHome(){const v=$("sv");if(!v)return;const cids=ME.classIds
  v.innerHTML=`<div id="mtl"></div><h2>Bài của em</h2>`+(todo.length?`<div class="cards">${todo.map(card).join("")}</div>`:'<div class="panel">Em chưa có bài nào cần làm. 🎉</div>')+(fin.length?`<h2 style="margin-top:22px">Đã hoàn thành</h2><div class="cards">${fin.map(card).join("")}</div>`:"");mStudent()}
 
 /* ===== Tài liệu học tập và video buổi học ===== */
-const MT={items:[],cls:[],f:"doc",cid:"",map:{}};
+const MT={items:[],cls:[],f:"doc",cid:"",map:{},x:false};
+const wsHash=n=>{let h=0;for(const c of String(n||""))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
 const MCATS=["Sách","Bài tập","Đề thi","Tài liệu tham khảo","Phiếu học tập","Khác"];
 const MOK=/\.(pdf|docx?|xlsx?|pptx?|txt|csv|png|jpe?g|gif|webp)$/i,MMAX=10*1048576,MCH=700000;
 const mSize=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round((n||0)/1024))+" KB";
@@ -2353,21 +2440,22 @@ ACT.mview=async d=>{const m=MT.map[d.id];if(!m)return;const w=window.open("","_b
 /* --- giáo viên --- */
 async function tabTl(){if(T.tab==="bt")MT.f="ws";else if(MT.f==="ws")MT.f="doc";const v=$("tv");v.innerHTML='<p class="note">Đang tải…</p>';MT.err="";const[ms,cl]=await Promise.all([DB.list("materials",[["teacherId","==",UID]]).catch(e=>{MT.err=authErr(e);return[]}),DB.list("classes",[["teacherId","==",UID]]).catch(()=>[])]);if(T.tab!=="tl"&&T.tab!=="bt")return;MT.items=ms;MT.cls=cl.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));mDraw()}
 function mDraw(){const v=$("tv");if(!v||(T.tab!=="tl"&&T.tab!=="bt"))return;const vid=MT.f==="vid",gm=MT.f==="game",wk=MT.f==="ws";
- const all=MT.items.filter(m=>mf(m)===MT.f&&(!MT.cid||m.classId===MT.cid));let gs=mGroups(all);gs.sort(vid?(a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.at||b.createdAt||0)-(a.at||a.createdAt||0):(a,b)=>(b.createdAt||0)-(a.createdAt||0));
+ const all=MT.items.filter(m=>mf(m)===MT.f&&(!wk||!!m.exam===MT.x)&&(!MT.cid||m.classId===MT.cid));let gs=mGroups(all);gs.sort(vid?(a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.at||b.createdAt||0)-(a.at||a.createdAt||0):(a,b)=>(b.createdAt||0)-(a.createdAt||0));
  const used=new Set(),tot=MT.items.reduce((s,m)=>{if(m.kind==="file"&&m.fid&&!used.has(m.fid)){used.add(m.fid);return s+(m.size||0)}return s},0);
- let body="";if(!gs.length)body=`<div class="panel">${wk?"Chưa có bài tập in nào. Cô soạn ở trang Soạn bài giảng AI → “📝 Soạn bài tập in” → “💾 Lưu file cho Lớp học”, rồi bấm “+ Thêm bài tập” để nạp vào lớp.":gm?"Chưa có trò chơi nào. Cô nhờ Gemini làm game, lấy link công khai rồi bấm “+ Thêm trò chơi” để dán vào đây và chèn ảnh bìa.":vid?"Chưa có video buổi học nào. Cô quay màn hình buổi dạy (nút ⏺ Ghi hình), đưa lên YouTube hoặc Drive rồi dán link vào đây.":"Chưa có tài liệu nào. Cô bấm “+ Thêm tài liệu” để tải sách, phiếu bài tập… cho học sinh."}</div>`;
- else if(wk){const by={};gs.forEach(m=>(by[m.topic||"Chưa có chủ đề"]=by[m.topic||"Chưa có chủ đề"]||[]).push(m));body=Object.keys(by).sort().map(k=>`<h3 style="margin:16px 0 6px">🏷 ${esc(k)} <span class="note">(${by[k].length} phiếu)</span></h3><div class="cards">${by[k].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(m=>wsRow(m,true)).join("")}</div>`).join("")}
+ let body="";if(!gs.length)body=`<div class="panel">${wk?(MT.x?"Chưa có đề kiểm tra nào. Cô soạn ở trang Soạn bài giảng AI → “📋 Soạn đề kiểm tra” → “💾 Lưu file cho Lớp học”, rồi bấm “+ Thêm bài tập” để nạp vào lớp.":"Chưa có bài tập in nào. Cô soạn ở trang Soạn bài giảng AI → “📝 Soạn bài tập in” → “💾 Lưu file cho Lớp học”, rồi bấm “+ Thêm bài tập” để nạp vào lớp."):gm?"Chưa có trò chơi nào. Cô nhờ Gemini làm game, lấy link công khai rồi bấm “+ Thêm trò chơi” để dán vào đây và chèn ảnh bìa.":vid?"Chưa có video buổi học nào. Cô quay màn hình buổi dạy (nút ⏺ Ghi hình), đưa lên YouTube hoặc Drive rồi dán link vào đây.":"Chưa có tài liệu nào. Cô bấm “+ Thêm tài liệu” để tải sách, phiếu bài tập… cho học sinh."}</div>`;
+ else if(wk){const by={};gs.forEach(m=>(by[m.topic||"Chưa có chủ đề"]=by[m.topic||"Chưa có chủ đề"]||[]).push(m));body=Object.keys(by).sort().map(k=>`<h3 style="margin:16px 0 6px">🏷 ${esc(k)} <span class="note">(${by[k].length} ${MT.x?"đề":"phiếu"})</span></h3><div class="cards">${by[k].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(m=>wsRow(m,true)).join("")}</div>`).join("")}
  else if(gm){gs.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));body=`<div class="gg">${gs.map(m=>gRow(m,true)).join("")}</div>`}
  else if(vid)body=`<div class="cards">${gs.map(m=>mRow(m,true)).join("")}</div>`;
  else{const by={};gs.forEach(m=>(by[m.cat||"Khác"]=by[m.cat||"Khác"]||[]).push(m));body=Object.keys(by).sort((a,b)=>(MCATS.indexOf(a)<0?99:MCATS.indexOf(a))-(MCATS.indexOf(b)<0?99:MCATS.indexOf(b))).map(k=>`<h3 style="margin:16px 0 6px">📁 ${esc(k)} <span class="note">(${by[k].length})</span></h3><div class="cards">${by[k].map(m=>mRow(m,true)).join("")}</div>`).join("")}
  if(gm)body=gBuiltin()+(gs.length?'<h3 style="margin:18px 0 6px">🔗 Trò chơi cô thêm bằng link</h3>'+body:'');
- v.innerHTML=`<div class="row"><h2 class="grow" style="margin:0">${wk?"📝 Bài tập in cho học sinh":"📚 Tài liệu và video buổi học"}</h2>${vid?'<button class="sec" data-act="mimp">📥 Nhập nhiều video</button>':gm?'<button class="sec" data-act="gimp">📥 Nhập nhiều trò chơi</button>':""}<button data-act="madd">${gm?"+ Thêm trò chơi":vid?"+ Thêm video":MT.f==="ws"?"+ Thêm bài tập":"+ Thêm tài liệu"}</button></div>
+ v.innerHTML=`<div class="row"><h2 class="grow" style="margin:0">${wk?(MT.x?"📋 Đề kiểm tra cho học sinh":"📝 Bài tập in cho học sinh"):"📚 Tài liệu và video buổi học"}</h2>${vid?'<button class="sec" data-act="mimp">📥 Nhập nhiều video</button>':gm?'<button class="sec" data-act="gimp">📥 Nhập nhiều trò chơi</button>':""}<button data-act="madd">${gm?"+ Thêm trò chơi":vid?"+ Thêm video":MT.f==="ws"?"+ Thêm bài tập":"+ Thêm tài liệu"}</button></div>
  ${MT.err?`<div class="panel" style="border-color:#f59e0b;margin:8px 0"><b>⚠️ Chưa đọc được dữ liệu tài liệu: ${esc(MT.err)}</b><p class="note" style="margin:4px 0 0">Thường là do luật bảo mật Firestore chưa có phần tài liệu. Cô vào Firebase console → Firestore Database → Rules → bấm vào khung luật, dán toàn bộ file <code>firestore.rules</code> mới của Win rồi bấm Publish; sau đó tải lại trang (Ctrl+F5).</p></div>`:""}
  <p class="note" style="margin:4px 0 10px">${wk?"Các phiếu bài tập do AI soạn (ở trang Soạn bài giảng AI → “📝 Soạn bài tập in”). Học sinh của lớp được chọn thấy mục “🖨 Bài tập luyện tập”, chọn theo chủ đề rồi in hoặc lưu PDF. Bài giảng giao ở tab “Bài giảng”, tài liệu và video ở tab “📚 Tài liệu”.":"Học sinh của lớp được chọn sẽ thấy các thư mục này ngay khi vào lớp (không gồm bài giảng): tải tài liệu về và in ra, xem lại video buổi học. Bài giảng vẫn giao ở tab “Bài giảng”. Bài tập in ở tab riêng “📝 Bài tập in”."}</p>
- <div class="row" style="margin-bottom:10px">${wk?"":`<button class="${MT.f==="doc"?"":"sec "}sm" data-act="mtf" data-f="doc">📁 Tài liệu học tập</button><button class="${vid?"":"sec "}sm" data-act="mtf" data-f="vid">🎬 Video buổi học</button><button class="${gm?"":"sec "}sm" data-act="mtf" data-f="game">🎮 Trò chơi</button>`}<span class="grow"></span><select id="mtc" style="max-width:220px"><option value="">Tất cả các lớp</option>${MT.cls.map(c=>`<option value="${c.id}"${MT.cid===c.id?" selected":""}>${esc(c.name)}</option>`).join("")}</select></div>${body}
+ <div class="row" style="margin-bottom:10px">${wk?`<button class="${MT.x?"sec ":""}sm" data-act="mtx" data-x="">📝 Phiếu bài tập</button><button class="${MT.x?"":"sec "}sm" data-act="mtx" data-x="1">📋 Đề kiểm tra</button>`:`<button class="${MT.f==="doc"?"":"sec "}sm" data-act="mtf" data-f="doc">📁 Tài liệu học tập</button><button class="${vid?"":"sec "}sm" data-act="mtf" data-f="vid">🎬 Video buổi học</button><button class="${gm?"":"sec "}sm" data-act="mtf" data-f="game">🎮 Trò chơi</button>`}<span class="grow"></span><select id="mtc" style="max-width:220px"><option value="">Tất cả các lớp</option>${MT.cls.map(c=>`<option value="${c.id}"${MT.cid===c.id?" selected":""}>${esc(c.name)}</option>`).join("")}</select></div>${body}
  ${wk?"":`<p class="note" style="margin-top:14px">Tệp tải lên đang chiếm ${mSize(tot)} trong bộ nhớ miễn phí của Lớp học (tổng cả hệ thống 1 GB)${tot>300*1048576?". Gần đầy, cô nên xóa bớt hoặc dùng link Drive cho tệp lớn":""}.</p>`}`;
  $("mtc").onchange=e=>{MT.cid=e.target.value;mDraw()}}
 ACT.mtf=d=>{MT.f=d.f;mDraw()};
+ACT.mtx=d=>{MT.x=d.x==="1";mDraw()};
 const BIG=[
  {id:"rush",title:"Giải cứu xe đỏ",emoji:"🚗",cat:"Rèn tư duy",desc:"Kéo các xe tiến hoặc lùi để mở đường cho xe đỏ thoát ra. 30 màn, có gợi ý.",c:["#ef4444","#f59e0b"]},
  {id:"code",title:"Giải mã khóa",emoji:"🔐",cat:"Rèn tư duy",desc:"Suy luận từ các gợi ý để tìm mã khóa 3–5 chữ số. 30 màn.",c:["#2f6fe0","#7c3aed"]},
@@ -2491,19 +2579,19 @@ ACT.mdel=async d=>{const m=MT.map[d.id];if(!m)return;const ids=mGroups(MT.items.
 async function wsUnpack(txt){txt=String(txt||"").trim();if(txt[0]==="{")return JSON.parse(txt);const m=txt.match(/^BG([01]):/);if(!m)throw new Error("không phải file hoặc mã bài tập");const bin=atob(txt.slice(4).replace(/\s+/g,"")),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);let by=u8;if(m[1]==="1"){if(typeof DecompressionStream==="undefined")throw new Error("trình duyệt quá cũ, cô dùng Chrome hoặc Edge mới");const ds=new DecompressionStream("gzip"),w=ds.writable.getWriter();w.write(u8).catch(()=>{});w.close().catch(()=>{});by=new Uint8Array(await new Response(ds.readable).arrayBuffer())}return JSON.parse(new TextDecoder().decode(by))}
 function wsParse(m){try{const w=wsClean(JSON.parse(m.ws));return w}catch(e){return null}}
 function wsRow(m,teacher){MT.map[m.id]=m;const isNew=Date.now()-(m.createdAt||0)<7*864e5;
- return`<div class="card"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span style="font-size:28px;line-height:1">📝</span><div class="grow"><b>${esc(m.title)}</b> ${isNew&&!teacher?'<span class="chip wa">Mới</span>':""}<div class="note">${esc(m.topic||"Chưa có chủ đề")} · ${m.nTypes||"?"} dạng · ${m.nProb||"?"} bài${teacher?" · Lớp: "+esc(m.classes.join(", "))+" · Đáp án cho học sinh: "+(m.ansOk?"đang mở":"đang ẩn"):""}</div></div></div>
+ return`<div class="card"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><span style="font-size:28px;line-height:1">${m.exam?"📋":"📝"}</span><div class="grow"><b>${esc(m.title)}</b> ${isNew&&!teacher?'<span class="chip wa">Mới</span>':""}<div class="note">${esc(m.topic||"Chưa có chủ đề")} · ${m.nTypes||"?"} ${m.exam?"phần":"dạng"} · ${m.nProb||"?"} ${m.exam?"câu":"bài"}${m.exam?" · "+(m.exam.mins||"?")+" phút"+(m.exam.codes>1?" · "+m.exam.codes+" mã đề":""):""}${teacher?" · Lớp: "+esc(m.classes.join(", "))+" · Đáp án cho học sinh: "+(m.ansOk?"đang mở":"đang ẩn"):""}</div></div></div>
  <div class="row"><button class="sm" data-act="wsview" data-id="${m.id}">👁 Xem / In</button>${teacher?`<button class="sec sm" data-act="wsans" data-id="${m.id}">${m.ansOk?"🙈 Ẩn đáp án với học sinh":"👀 Cho học sinh xem đáp án"}</button><button class="sec sm" data-act="mdel" data-id="${m.id}">🗑 Xóa</button>`:""}</div></div>`}
-ACT.wsview=d=>{const m=MT.map[d.id];if(!m)return;const w=wsParse(m);if(!w){alert("Phiếu này bị lỗi dữ liệu, cô thêm lại giúp em nhé.");return}const t=ME&&ME.role==="teacher";wsShow(wsPages(w,{ans:t||!!m.ansOk,who:t?"":ME&&ME.name}),m.title)};
+ACT.wsview=d=>{const m=MT.map[d.id];if(!m)return;const w=wsParse(m);if(!w){alert("Phiếu này bị lỗi dữ liệu, cô thêm lại giúp em nhé.");return}const t=ME&&ME.role==="teacher";wsShow(wsPages(w,{ans:t||!!m.ansOk,who:t?"":ME&&ME.name,code:!t&&w.exam?wsHash(ME&&ME.name):undefined,matrix:!!t}),m.title)};
 ACT.wsans=async d=>{const m=MT.map[d.id];if(!m)return;const ids=mGroups(MT.items.filter(x=>(x.gid||x.id)===(m.gid||m.id)))[0].ids,v=!m.ansOk;
  try{for(const id of ids)await DB.update("materials/"+id,{ansOk:v});MT.items.forEach(x=>{if(ids.includes(x.id))x.ansOk=v});toast(v?"Học sinh đã xem được đáp án.":"Đã ẩn đáp án với học sinh.");mDraw()}catch(e){alert("Chưa đổi được: "+authErr(e))}};
 ACT.wsadd=()=>{const topics=[...new Set(MT.items.filter(m=>m.kind==="ws"&&m.topic).map(m=>m.topic))];let items=[];
- const o=modal(`<h2>📝 Thêm bài tập in</h2><p class="note">Ở trang <b>Soạn bài giảng AI</b> → <b>📝 Soạn bài tập in</b> → <b>💾 Lưu file cho Lớp học</b>. Rồi chọn file <code>.baitap.json</code> ở đây (chọn được nhiều file cùng lúc). Nếu trang soạn không cho tải file, bấm <b>📋 Chép sang Lớp học</b> và dán mã vào ô bên dưới.</p>
+ const o=modal(`<h2>📝 Thêm bài tập in / đề kiểm tra</h2><p class="note">Ở trang <b>Soạn bài giảng AI</b> → <b>📝 Soạn bài tập in</b> hoặc <b>📋 Soạn đề kiểm tra</b> → <b>💾 Lưu file cho Lớp học</b>. Rồi chọn file <code>.baitap.json</code> ở đây (chọn được nhiều file cùng lúc). Nếu trang soạn không cho tải file, bấm <b>📋 Chép sang Lớp học</b> và dán mã vào ô bên dưới.</p>
  <input type="file" id="wsf" accept=".json,application/json,.txt" multiple><label class="l">Hoặc dán mã</label><textarea id="wst" rows="2" placeholder="Dán mã bài tập đã sao chép…"></textarea><div class="row" style="margin-top:6px"><button class="sec sm" id="wsrd">Đọc mã đã dán</button></div>
  <div id="wsl" style="margin:8px 0"></div><datalist id="wstp">${topics.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
  <label class="l">Dành cho lớp</label><div>${MT.cls.map(c=>`<label style="display:block;margin:2px 0"><input type="checkbox" class="wck" value="${c.id}" ${MT.cid===c.id||(!MT.cid&&MT.cls.length===1)?"checked":""}> ${esc(c.name)}</label>`).join("")}</div>
  <label style="display:block;margin-top:8px"><input type="checkbox" id="wsa"> Cho học sinh xem trang đáp án khi in <span class="note">(mặc định ẩn, cô bật lại sau cũng được)</span></label>
  <div class="row" style="margin-top:12px"><button id="wsgo">Lưu cho lớp</button><button class="sec" id="wscan">Hủy</button></div><p class="note" id="wsst"></p>`);
- const draw=()=>{$("wsl").innerHTML=items.length?items.map((x,i)=>`<div class="panel" style="padding:8px;margin:6px 0"><b>${esc(x.ws.title)}</b> <span class="note">· ${x.ws.types.length} dạng · ${wsCount(x.ws)} bài</span><label class="l">Chủ đề (học sinh lọc theo chủ đề)</label><input class="wtp" data-i="${i}" list="wstp" maxlength="80" value="${esc(x.topic)}"></div>`).join(""):'<p class="note">Chưa có bài tập nào được đọc.</p>';o.querySelectorAll(".wtp").forEach(e=>e.oninput=()=>{items[+e.dataset.i].topic=e.value})};
+ const draw=()=>{$("wsl").innerHTML=items.length?items.map((x,i)=>`<div class="panel" style="padding:8px;margin:6px 0"><b>${esc(x.ws.title)}</b> <span class="note">· ${x.ws.exam?x.ws.types.length+" phần · "+wsCount(x.ws)+" câu · "+x.ws.exam.mins+" phút":x.ws.types.length+" dạng · "+wsCount(x.ws)+" bài"}</span><label class="l">Chủ đề (học sinh lọc theo chủ đề)</label><input class="wtp" data-i="${i}" list="wstp" maxlength="80" value="${esc(x.topic)}"></div>`).join(""):'<p class="note">Chưa có bài tập nào được đọc.</p>';o.querySelectorAll(".wtp").forEach(e=>e.oninput=()=>{items[+e.dataset.i].topic=e.value})};
  const add=(raw,name)=>{try{const w=wsClean(raw);if(JSON.stringify(w).length>600000)throw new Error("phiếu quá lớn (trên 600 KB), cô chia nhỏ thành nhiều phiếu");items.push({ws:w,topic:w.topic||""})}catch(e){$("wsst").textContent="Không đọc được “"+name+"”: "+e.message}};
  $("wscan").onclick=()=>o.remove();draw();
  $("wsf").onchange=async e=>{$("wsst").textContent="";for(const f of e.target.files){try{add(await wsUnpack(await f.text()),f.name)}catch(x){$("wsst").textContent="Không đọc được “"+f.name+"”: "+x.message}}draw()};
@@ -2511,35 +2599,35 @@ ACT.wsadd=()=>{const topics=[...new Set(MT.items.filter(m=>m.kind==="ws"&&m.topi
  $("wsgo").onclick=async()=>{const st=$("wsst"),bt=$("wsgo"),cids=[...o.querySelectorAll(".wck:checked")].map(x=>x.value);
   if(!items.length){st.textContent="Cô chọn file hoặc dán mã bài tập trước.";return}if(!cids.length){st.textContent="Cô chọn ít nhất một lớp.";return}
   bt.disabled=true;let n=0;try{for(let k=0;k<items.length;k++){const x=items[k],gid=mId(),now=Date.now()-k,w={...x.ws,topic:x.topic.trim()||x.ws.topic},js=JSON.stringify(w);
-    for(const cid of cids){const c=MT.cls.find(z=>z.id===cid),id=mId(),m={teacherId:UID,gid,folder:"doc",classId:cid,className:c?c.name:"",kind:"ws",title:String(w.title).slice(0,120),desc:"",cat:"Bài tập",topic:String(w.topic||"").slice(0,80),nTypes:w.types.length,nProb:wsCount(w),ansOk:$("wsa").checked,createdAt:now,ws:js};
+    for(const cid of cids){const c=MT.cls.find(z=>z.id===cid),id=mId(),m={teacherId:UID,gid,folder:"doc",classId:cid,className:c?c.name:"",kind:"ws",title:String(w.title).slice(0,120),desc:"",cat:"Bài tập",topic:String(w.topic||"").slice(0,80),nTypes:w.types.length,nProb:wsCount(w),exam:w.exam?{mins:w.exam.mins,codes:w.exam.codes}:null,ansOk:$("wsa").checked,createdAt:now,ws:js};
      st.textContent="Đang lưu “"+m.title+"” "+(n+1)+"/"+items.length*cids.length+"…";await DB.set("materials/"+id,m);MT.items.push({id,...m});n++}}
-   o.remove();toast("Đã thêm "+items.length+" phiếu cho "+cids.length+" lớp.");MT.f="ws";mDraw()}
+   o.remove();toast("Đã thêm "+items.length+" phiếu/đề cho "+cids.length+" lớp.");MT.f="ws";MT.x=!!items[items.length-1].ws.exam;mDraw()}
   catch(e){st.textContent="Dừng sau "+n+" bản lưu: "+authErr(e);bt.disabled=false;mDraw()}}};
 /* --- học sinh: chọn theo chủ đề rồi in / lưu PDF --- */
-ACT.wslib=()=>{const l=(MT.sm||[]).filter(m=>mf(m)==="ws").map(m=>({m,ws:wsParse(m)})).filter(x=>x.ws);const topics=[...new Set(l.map(x=>x.m.topic||"Khác"))].sort();let tp="",sel=new Set(),skip={};
- const o=modal(`<div class="row"><h2 class="grow" style="margin:0">🖨 Bài tập luyện tập</h2><button class="sec sm" id="wlx">✕ Đóng</button></div><p class="note" style="margin:6px 0">Em chọn chủ đề, tích vào các phiếu muốn làm (bỏ tích dạng nào em chưa cần), rồi bấm <b>In / Lưu PDF</b>. Trong hộp in chọn “Lưu dưới dạng PDF” nếu em muốn lưu vào máy.</p><div id="wlt" class="row"></div><div id="wlb" style="max-height:52vh;overflow:auto;margin:8px 0"></div>
+ACT.wslib=d=>{const X=!!(d&&d.x==="1"),l=(MT.sm||[]).filter(m=>mf(m)==="ws"&&!!m.exam===X).map(m=>({m,ws:wsParse(m)})).filter(x=>x.ws);const topics=[...new Set(l.map(x=>x.m.topic||"Khác"))].sort();let tp="",sel=new Set(),skip={};
+ const o=modal(`<div class="row"><h2 class="grow" style="margin:0">${X?"📋 Đề kiểm tra":"🖨 Bài tập luyện tập"}</h2><button class="sec sm" id="wlx">✕ Đóng</button></div><p class="note" style="margin:6px 0">${X?"Em chọn phạm vi kiểm tra, tích vào đề muốn làm rồi bấm <b>In / Lưu PDF</b>. Trong hộp in chọn “Lưu dưới dạng PDF” nếu em muốn lưu vào máy.":"Em chọn chủ đề, tích vào các phiếu muốn làm (bỏ tích dạng nào em chưa cần), rồi bấm <b>In / Lưu PDF</b>. Trong hộp in chọn “Lưu dưới dạng PDF” nếu em muốn lưu vào máy."}</p><div id="wlt" class="row"></div><div id="wlb" style="max-height:52vh;overflow:auto;margin:8px 0"></div>
   <div class="row" id="wla" style="display:none"><label><input type="checkbox" id="wlans"> In kèm đáp án</label></div><div class="row" style="margin-top:8px"><button id="wlp">🖨 In / Lưu PDF</button><button class="sec" id="wlv">👁 Xem trước</button><span class="note" id="wls"></span></div>`);
  const key=(m,i)=>m.id+":"+i;
  const draw=()=>{$("wlt").innerHTML=`<button class="${tp?"sec ":""}sm" data-t="">Tất cả chủ đề</button>`+topics.map(t=>`<button class="${tp===t?"":"sec "}sm" data-t="${esc(t)}">${esc(t)}</button>`).join("");
   const f=l.filter(x=>!tp||(x.m.topic||"Khác")===tp).sort((a,b)=>(b.m.createdAt||0)-(a.m.createdAt||0));
-  $("wlb").innerHTML=f.length?f.map(x=>`<div class="panel" style="padding:8px;margin:6px 0"><label style="display:block"><input type="checkbox" class="wls" data-id="${x.m.id}" ${sel.has(x.m.id)?"checked":""}> <b>${esc(x.m.title)}</b> ${Date.now()-(x.m.createdAt||0)<7*864e5?'<span class="chip wa">Mới</span>':""} <span class="note">· ${esc(x.m.topic||"Khác")} · ${x.ws.types.length} dạng · ${wsCount(x.ws)} bài</span></label>
-   <details style="margin:4px 0 0 22px"><summary class="note" style="cursor:pointer">Chọn dạng bài</summary>${x.ws.types.map((t,i)=>`<label style="display:block;margin:2px 0"><input type="checkbox" class="wlt2" data-id="${x.m.id}" data-i="${i}" ${skip[key(x.m,i)]?"":"checked"}> Dạng ${i+1}: ${esc(t.name)} <span class="note">(${t.probs.length} bài)</span></label>`).join("")}</details></div>`).join(""):'<p class="note">Chủ đề này chưa có phiếu nào.</p>';
+  $("wlb").innerHTML=f.length?f.map(x=>`<div class="panel" style="padding:8px;margin:6px 0"><label style="display:block"><input type="checkbox" class="wls" data-id="${x.m.id}" ${sel.has(x.m.id)?"checked":""}> <b>${esc(x.m.title)}</b> ${Date.now()-(x.m.createdAt||0)<7*864e5?'<span class="chip wa">Mới</span>':""} <span class="note">· ${esc(x.m.topic||"Khác")} · ${x.ws.exam?x.ws.types.length+" phần · "+wsCount(x.ws)+" câu · "+x.ws.exam.mins+" phút":x.ws.types.length+" dạng · "+wsCount(x.ws)+" bài"}</span></label>
+   ${x.ws.exam?"":`<details style="margin:4px 0 0 22px"><summary class="note" style="cursor:pointer">Chọn dạng bài</summary>${x.ws.types.map((t,i)=>`<label style="display:block;margin:2px 0"><input type="checkbox" class="wlt2" data-id="${x.m.id}" data-i="${i}" ${skip[key(x.m,i)]?"":"checked"}> Dạng ${i+1}: ${esc(t.name)} <span class="note">(${t.probs.length} bài)</span></label>`).join("")}</details>`}</div>`).join(""):'<p class="note">Chủ đề này chưa có phiếu nào.</p>';
   $("wlb").querySelectorAll(".wls").forEach(e=>e.onchange=()=>{e.checked?sel.add(e.dataset.id):sel.delete(e.dataset.id);upd()});
   $("wlb").querySelectorAll(".wlt2").forEach(e=>e.onchange=()=>{const k=e.dataset.id+":"+e.dataset.i;if(e.checked)delete skip[k];else skip[k]=1});upd()};
  const upd=()=>{const ch=l.filter(x=>sel.has(x.m.id));const any=ch.some(x=>x.m.ansOk),all=ch.length&&ch.every(x=>x.m.ansOk);$("wla").style.display=ch.length?"flex":"none";$("wlans").disabled=!any;if(!any)$("wlans").checked=false;
   $("wls").textContent=ch.length?ch.length+" phiếu đã chọn"+(ch.length&&!any?" · cô chưa mở đáp án":(!all&&any?" · chỉ in đáp án của phiếu cô đã mở":"")):"Em tích chọn ít nhất một phiếu."};
  const build=()=>{const ch=l.filter(x=>sel.has(x.m.id));if(!ch.length){$("wls").textContent="Em tích chọn ít nhất một phiếu nhé.";return null}
-  const wa=$("wlans").checked;let html="",n=0;ch.forEach(x=>{const types=x.ws.types.filter((t,i)=>!skip[key(x.m,i)]);if(!types.length)return;n++;html+=wsPages({...x.ws,types},{ans:wa&&!!x.m.ansOk,who:ME&&ME.name})});
+  const wa=$("wlans").checked;let html="",n=0;ch.forEach(x=>{const types=x.ws.types.filter((t,i)=>!skip[key(x.m,i)]);if(!types.length)return;n++;html+=wsPages({...x.ws,types},{ans:wa&&!!x.m.ansOk,who:ME&&ME.name,matrix:false,code:x.ws.exam?wsHash(ME&&ME.name):undefined})});
   if(!n){$("wls").textContent="Em chọn ít nhất một dạng bài nhé.";return null}return html};
  $("wlx").onclick=()=>o.remove();$("wlt").onclick=e=>{const b=e.target.closest("button");if(!b)return;tp=b.dataset.t;draw()};
- $("wlv").onclick=()=>{const h=build();if(h)wsShow(h,"Bài tập luyện tập")};
- $("wlp").onclick=()=>{const h=build();if(!h)return;const v=wsShow(h,"Bài tập luyện tập");setTimeout(()=>{try{window.print()}catch(e){}},350)};
+ $("wlv").onclick=()=>{const h=build();if(h)wsShow(h,X?"Đề kiểm tra":"Bài tập luyện tập")};
+ $("wlp").onclick=()=>{const h=build();if(!h)return;const v=wsShow(h,X?"Đề kiểm tra":"Bài tập luyện tập");setTimeout(()=>{try{window.print()}catch(e){}},350)};
  draw()};
 /* --- học sinh --- */
 async function mStudent(){const box=$("mtl");if(!box)return;const cids=ME.classIds||[];let ms=[];let err="";try{for(const c of cids)ms=ms.concat(await DB.list("materials",[["classId","==",c]]))}catch(e){err=authErr(e)}
  const seen=new Set();ms=ms.filter(m=>{const k=m.gid||m.id;if(seen.has(k))return false;seen.add(k);return true});MT.sm=ms;
- const nd=ms.filter(m=>mf(m)==="doc"),nv=ms.filter(m=>mf(m)==="vid"),ng=ms.filter(m=>mf(m)==="game"),nws=ms.filter(m=>mf(m)==="ws"); const nw=l=>l.filter(m=>Date.now()-(m.createdAt||0)<7*864e5).length;
- box.innerHTML=`<h2>Thư viện của lớp</h2><div class="cards" style="margin-bottom:18px">${nws.length?`<div class="card"><b>🖨 Bài tập luyện tập</b><span class="note">${nws.length} phiếu bài tập${nw(nws)?" · "+nw(nws)+" mới":""}. Em chọn chủ đề rồi in hoặc lưu PDF để làm bài.</span><div class="row"><button class="sm" data-act="wslib">Chọn bài để in</button></div></div>`:""}<div class="card"><b>📚 Tài liệu học tập</b><span class="note">${nd.length} tài liệu${nw(nd)?" · "+nw(nd)+" mới":""}. Sách, phiếu bài tập… em tải về và in ra được.</span><div class="row"><button class="sm" data-act="mlib" data-f="doc">Mở thư mục</button></div></div><div class="card"><b>🎬 Video buổi học</b><span class="note">${nv.length} video${nw(nv)?" · "+nw(nv)+" mới":""}. Xem lại các buổi học của lớp.</span><div class="row"><button class="sm" data-act="mlib" data-f="vid">Mở thư mục</button></div></div>${ng.length?`<div class="card"><b>🎮 Trò chơi</b><span class="note">${ng.length} trò chơi${nw(ng)?" · "+nw(ng)+" mới":""}. Chơi để rèn tư duy và luyện tập.</span><div class="row"><button class="sm" data-act="mlib" data-f="game">Mở thư mục</button></div></div>`:""}</div>${err?`<p class="note" style="margin:-8px 0 14px">⚠️ Chưa tải được thư viện: ${esc(err)}. Cô cần cập nhật luật bảo mật Firestore (Rules) rồi em tải lại trang nhé.</p>`:!ms.length?'<p class="note" style="margin:-8px 0 14px">Cô chưa đăng tài liệu hay video nào cho lớp. Khi cô đăng, em sẽ thấy ở đây.</p>':""}`}
+ const nd=ms.filter(m=>mf(m)==="doc"),nv=ms.filter(m=>mf(m)==="vid"),ng=ms.filter(m=>mf(m)==="game"),nws=ms.filter(m=>mf(m)==="ws"&&!m.exam),nex=ms.filter(m=>mf(m)==="ws"&&m.exam); const nw=l=>l.filter(m=>Date.now()-(m.createdAt||0)<7*864e5).length;
+ box.innerHTML=`<h2>Thư viện của lớp</h2><div class="cards" style="margin-bottom:18px">${nws.length?`<div class="card"><b>🖨 Bài tập luyện tập</b><span class="note">${nws.length} phiếu bài tập${nw(nws)?" · "+nw(nws)+" mới":""}. Em chọn chủ đề rồi in hoặc lưu PDF để làm bài.</span><div class="row"><button class="sm" data-act="wslib">Chọn bài để in</button></div></div>`:""}${nex.length?`<div class="card"><b>📋 Đề kiểm tra</b><span class="note">${nex.length} đề${nw(nex)?" · "+nw(nex)+" mới":""}. Em chọn đề rồi in hoặc lưu PDF để làm bài kiểm tra.</span><div class="row"><button class="sm" data-act="wslib" data-x="1">Chọn đề để in</button></div></div>`:""}<div class="card"><b>📚 Tài liệu học tập</b><span class="note">${nd.length} tài liệu${nw(nd)?" · "+nw(nd)+" mới":""}. Sách, phiếu bài tập… em tải về và in ra được.</span><div class="row"><button class="sm" data-act="mlib" data-f="doc">Mở thư mục</button></div></div><div class="card"><b>🎬 Video buổi học</b><span class="note">${nv.length} video${nw(nv)?" · "+nw(nv)+" mới":""}. Xem lại các buổi học của lớp.</span><div class="row"><button class="sm" data-act="mlib" data-f="vid">Mở thư mục</button></div></div>${ng.length?`<div class="card"><b>🎮 Trò chơi</b><span class="note">${ng.length} trò chơi${nw(ng)?" · "+nw(ng)+" mới":""}. Chơi để rèn tư duy và luyện tập.</span><div class="row"><button class="sm" data-act="mlib" data-f="game">Mở thư mục</button></div></div>`:""}</div>${err?`<p class="note" style="margin:-8px 0 14px">⚠️ Chưa tải được thư viện: ${esc(err)}. Cô cần cập nhật luật bảo mật Firestore (Rules) rồi em tải lại trang nhé.</p>`:!ms.length?'<p class="note" style="margin:-8px 0 14px">Cô chưa đăng tài liệu hay video nào cho lớp. Khi cô đăng, em sẽ thấy ở đây.</p>':""}`}
 ACT.mlib=d=>{const vid=d.f==="vid",gm=d.f==="game",l=(MT.sm||[]).filter(m=>mf(m)===d.f);
  const draw=q=>{q=(q||"").toLowerCase();const f=l.filter(m=>!q||(m.title+" "+(m.desc||"")+" "+(m.cat||"")).toLowerCase().includes(q));let h="";
   if(!f.length)h='<p class="note">Không có mục nào.</p>';else if(gm)h=`<div class="gg">${f.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).map(m=>gRow(m,false)).join("")}</div>`;else if(vid)h=f.sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.at||b.createdAt||0)-(a.at||a.createdAt||0)).map(m=>mRow(m,false)).join("");
