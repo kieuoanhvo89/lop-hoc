@@ -10,6 +10,8 @@ service cloud.firestore {
     function liveOk(aid) { return asg(aid).get('guest', false) == true || inClass(asg(aid).classId); }
     function qz(q) { return get(/databases/$(db)/documents/quizzes/$(q)).data; }
     function qzOk(q) { return qz(q).get('guest', false) == true || inClass(qz(q).classId); }
+    // Giấy phép còn hạn (cho phép trễ 1 ngày để không ngắt giữa buổi dạy). Quản trị luôn được. Gói "free" không hết hạn.
+    function licOk() { return isAdmin() || (exists(/databases/$(db)/documents/licenses/$(request.auth.uid)) && (get(/databases/$(db)/documents/licenses/$(request.auth.uid)).data.plan == 'free' || get(/databases/$(db)/documents/licenses/$(request.auth.uid)).data.until + 86400000 > request.time.toMillis())); }
     function isAdmin() { return signed() && request.auth.token.email == 'kieuoanhvo89@gmail.com'; }
     function isMyStu(sid) { return signed() && get(/databases/$(db)/documents/users/$(sid)).data.teacherId == request.auth.uid; }
     function grp(g) { return get(/databases/$(db)/documents/groups/$(g)).data; }
@@ -17,22 +19,24 @@ service cloud.firestore {
     function okMsg() { return request.resource.data.keys().hasOnly(['from','name','text','at','a']) && request.resource.data.from == request.auth.uid && request.resource.data.text is string && request.resource.data.text.size() <= 1000 && (request.resource.data.text.size() > 0 || ('a' in request.resource.data)) && request.resource.data.at is int && (!('a' in request.resource.data) || (request.resource.data.a.keys().hasOnly(['n','t','s','d']) && request.resource.data.a.n is string && request.resource.data.a.n.size() <= 120 && request.resource.data.a.d is string && request.resource.data.a.d.size() <= 800000)); }
     match /users/{uid} {
       allow read: if signed() && (request.auth.uid == uid || resource.data.teacherId == request.auth.uid);
-      allow create: if signed() && ((request.auth.uid == uid && request.resource.data.role == 'teacher' && request.resource.data.teacherId == uid) || (isTeacher() && request.resource.data.role == 'student' && request.resource.data.teacherId == request.auth.uid));
-      allow update: if signed() && ((resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == resource.data.teacherId && request.resource.data.role == resource.data.role) || (request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pw'])));
+      allow create: if signed() && ((request.auth.uid == uid && request.resource.data.role == 'teacher' && request.resource.data.teacherId == uid) || (isTeacher() && licOk() && request.resource.data.role == 'student' && request.resource.data.teacherId == request.auth.uid));
+      allow update: if signed() && ((resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == resource.data.teacherId && request.resource.data.role == resource.data.role && (request.auth.uid != uid || request.resource.data.get('classIds', []) == resource.data.get('classIds', []))) || (request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pw'])));
       allow delete: if signed() && resource.data.teacherId == request.auth.uid && resource.data.role == 'student';
     }
     match /classes/{cid} {
       allow read: if signed() && (resource.data.teacherId == request.auth.uid || inClass(cid));
-      allow create: if isTeacher() && request.resource.data.teacherId == request.auth.uid;
+      allow create: if isTeacher() && licOk() && request.resource.data.teacherId == request.auth.uid;
       allow update, delete: if signed() && resource.data.teacherId == request.auth.uid;
     }
     match /lessons/{lid} {
-      allow read: if signed() && (resource.data.teacherId == request.auth.uid || resource.data.get('guestOpen', false) == true || resource.data.classIds.hasAny(me().classIds));
-      allow create: if isTeacher() && request.resource.data.teacherId == request.auth.uid;
+      allow get: if signed() && (resource.data.teacherId == request.auth.uid || resource.data.get('guestOpen', false) == true || resource.data.classIds.hasAny(me().classIds));
+      allow list: if signed() && (resource.data.teacherId == request.auth.uid || resource.data.classIds.hasAny(me().classIds));
+      allow create: if isTeacher() && licOk() && request.resource.data.teacherId == request.auth.uid;
       allow update, delete: if signed() && resource.data.teacherId == request.auth.uid;
       match /parts/{p} {
         allow read: if signed() && (lessonOf(lid).teacherId == request.auth.uid || lessonOf(lid).get('guestOpen', false) == true || lessonOf(lid).classIds.hasAny(me().classIds));
-        allow write: if signed() && lessonOf(lid).teacherId == request.auth.uid;
+        allow create, update: if signed() && lessonOf(lid).teacherId == request.auth.uid && licOk();
+        allow delete: if signed() && lessonOf(lid).teacherId == request.auth.uid;
       }
     }
     match /brands/{tid} {
@@ -108,7 +112,7 @@ service cloud.firestore {
       }
     }
     match /config/{id} {
-      allow read: if signed();
+      allow read: if isTeacher();
       allow write: if isAdmin();
     }
     match /notes/{sid} {
@@ -118,8 +122,9 @@ service cloud.firestore {
       allow delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
     }
     match /assignments/{aid} {
-      allow read: if signed() && (resource.data.teacherId == request.auth.uid || resource.data.get('guest', false) == true || inClass(resource.data.classId));
-      allow create: if isTeacher() && request.resource.data.teacherId == request.auth.uid;
+      allow get: if signed() && (resource.data.teacherId == request.auth.uid || resource.data.get('guest', false) == true || inClass(resource.data.classId));
+      allow list: if signed() && (resource.data.teacherId == request.auth.uid || inClass(resource.data.classId));
+      allow create: if isTeacher() && licOk() && request.resource.data.teacherId == request.auth.uid;
       allow update, delete: if signed() && resource.data.teacherId == request.auth.uid;
       match /results/{uid} {
         allow read, delete: if signed() && (request.auth.uid == uid || asg(aid).teacherId == request.auth.uid);
@@ -128,7 +133,8 @@ service cloud.firestore {
     }
     match /live/{aid} {
       allow read: if signed() && (asg(aid).teacherId == request.auth.uid || liveOk(aid));
-      allow write: if signed() && asg(aid).teacherId == request.auth.uid;
+      allow create, update: if signed() && asg(aid).teacherId == request.auth.uid && licOk();
+      allow delete: if signed() && asg(aid).teacherId == request.auth.uid;
       match /ink/{k} {
         allow read: if signed() && (asg(aid).teacherId == request.auth.uid || liveOk(aid));
         allow write: if signed() && (asg(aid).teacherId == request.auth.uid || (liveOk(aid) && k.matches('^[0-9]+_' + request.auth.uid + '$') && request.auth.uid in get(/databases/$(db)/documents/live/$(aid)).data.draw));
@@ -145,8 +151,9 @@ service cloud.firestore {
       allow delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
     }
     match /quizzes/{qid} {
-      allow read: if signed() && (resource.data.teacherId == request.auth.uid || resource.data.get('guest', false) == true || inClass(resource.data.classId));
-      allow create: if isTeacher() && request.resource.data.teacherId == request.auth.uid;
+      allow get: if signed() && (resource.data.teacherId == request.auth.uid || resource.data.get('guest', false) == true || inClass(resource.data.classId));
+      allow list: if signed() && (resource.data.teacherId == request.auth.uid || inClass(resource.data.classId));
+      allow create: if isTeacher() && licOk() && request.resource.data.teacherId == request.auth.uid;
       allow update, delete: if signed() && resource.data.teacherId == request.auth.uid;
       match /pl/{uid} {
         allow read: if signed() && (request.auth.uid == uid || qz(qid).teacherId == request.auth.uid);

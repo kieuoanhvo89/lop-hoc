@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8">
+<!-- © 2026 Kiều Oanh Võ – TT Toán Tư Duy Satamath. Bảo lưu mọi quyền. Nghiêm cấm sao chép, phân phối lại, bán lại hoặc dựng bản sao dịch vụ này khi chưa được cho phép bằng văn bản. All rights reserved. -->
+<html lang="vi"><head><meta charset="utf-8"><meta name="copyright" content="© 2026 Kiều Oanh Võ – TT Toán Tư Duy Satamath. Bảo lưu mọi quyền.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lớp học – quản lý lớp, soạn bài, thi đấu</title>
 <style>
@@ -2292,7 +2293,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1796137638";
+const BUILD="1796142932";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
@@ -2446,7 +2447,8 @@ ACT.terms=()=>modal(`<div class="row"><h2 class="grow" style="margin:0">Điều 
  <b>4. Bảo mật.</b> Dữ liệu của mỗi giáo viên chỉ giáo viên đó và học sinh trong lớp tương ứng truy cập được. Chúng tôi không bán dữ liệu cho bên thứ ba. Email báo cáo gửi qua dịch vụ EmailJS và tài khoản email do chính giáo viên cấu hình.<br><br>
  <b>5. Yêu cầu xóa/xuất dữ liệu.</b> Giáo viên có thể tự sao lưu dữ liệu bằng nút “Sao lưu” và gửi yêu cầu xóa tài khoản qua mục Góp ý.<br><br>
  <b>6. Thanh toán.</b> Phí được chuyển khoản theo mã QR; tài khoản được nâng cấp sau khi người vận hành xác nhận đã nhận tiền. Phí đã thanh toán không hoàn lại cho thời gian đã sử dụng, trừ trường hợp lỗi do dịch vụ.<br><br>
- <b>7. Thay đổi.</b> Điều khoản có thể được cập nhật; việc tiếp tục sử dụng nghĩa là chấp nhận bản mới.</div>`);
+ <b>7. Bản quyền.</b> Ứng dụng, giao diện, mã nguồn, nội dung hướng dẫn và thương hiệu thuộc quyền của người vận hành. Thầy/cô được quyền sử dụng ứng dụng theo gói đã đăng ký cho mục đích dạy học của chính mình; không được sao chép, tái phân phối, bán lại, cho thuê, dựng bản sao dịch vụ, hay dùng tài khoản/mã mở khóa chung cho nhiều người. Bài giảng và tài liệu do thầy/cô tạo ra vẫn thuộc về thầy/cô.<br><br>
+ <b>8. Thay đổi.</b> Điều khoản có thể được cập nhật; việc tiếp tục sử dụng nghĩa là chấp nhận bản mới.</div>`);
 
 function showTab(t){if(t!=="chat"&&isT()&&CHS.open){CHS.open=false;chatClose()}({lop:tabLop,bai:tabBai,giao:tabGiao,bao:tabBao,dd:tabDd,chat:tabChat,tl:tabTl,bt:tabTl,quan:tabQuan})[t]()}
 async function tabLop(){const v=$("tv");v.innerHTML='<p class="note">Đang tải…</p>';
