@@ -156,6 +156,12 @@ service cloud.firestore {
       allow update: if isTeacher() && resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == request.auth.uid;
       allow delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
     }
+    match /qbank/{id} {
+      allow read: if isTeacher() && resource.data.teacherId == request.auth.uid;
+      allow create: if isTeacher() && licOk() && request.resource.data.teacherId == request.auth.uid && request.resource.data.qs is list && request.resource.data.qs.size() <= 300;
+      allow update: if isTeacher() && resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == request.auth.uid && request.resource.data.qs is list && request.resource.data.qs.size() <= 300;
+      allow delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
+    }
     match /quizzes/{qid} {
       allow get: if signed() && (resource.data.teacherId == request.auth.uid || resource.data.get('guest', false) == true || inClass(resource.data.classId));
       allow list: if signed() && (resource.data.teacherId == request.auth.uid || inClass(resource.data.classId));
