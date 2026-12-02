@@ -495,10 +495,11 @@ function figSolid(s) {
 FIGS.solid = figSolid;
 
 /* ===== Hình tương tác: đồ thị kéo thanh trượt (dùng chung cho trình soạn và Lớp học) ===== */
-const vizOn = (f) => !!f && (f.type === "func" || f.type === "solid" || f.type === "widget");
+const vizOn = (f) => !!f && (f.type === "func" || f.type === "solid" || f.type === "widget" || f.type === "frac");
 function vizMount(box, spec) {
   if (spec && spec.type === "widget") return vizMountWidget(box, spec);
   if (spec && spec.type === "solid") return vizMountSolid(box, spec);
+  if (spec && spec.type === "frac") return vizMountFrac(box, spec);
   box.innerHTML = ""; box.classList.add("vzbox");
   let pr; try { pr = funcPrep(spec); } catch (e) { box.innerHTML = '<div style="padding:14px;color:#c0392b">Chưa vẽ được: ' + fx(e.message === "no fn" ? "chưa có hàm số" : e.message) + "</div>"; return { redraw() {} }; }
   const st = { pv: { ...pr.P }, vertex: !!spec.vertex, roots: !!spec.roots, grid: spec.grid !== false };
@@ -546,7 +547,7 @@ function vizMountSolid(box, spec) {
 function vizModal(spec, title) {
   const o = document.createElement("div"); o.className = "vzov"; o.style.cssText = "position:fixed;inset:0;z-index:95;background:#000c;overflow:auto;padding:12px";
   const bx = document.createElement("div"); bx.style.cssText = "max-width:" + (spec && spec.type === "widget" ? "min(1280px,96vw)" : "1000px") + ";margin:0 auto;background:var(--card,#fff);color:var(--tx,#1b2433);border-radius:14px;padding:14px;border:1px solid var(--bd,#dbe2ee)";
-  const hd = document.createElement("div"); hd.style.cssText = "display:flex;align-items:center;gap:10px;margin-bottom:8px"; hd.innerHTML = '<b style="flex:1;font-size:18px"></b>'; hd.firstChild.textContent = (spec && spec.type === "widget" && WIDGETS[spec.mod] ? WIDGETS[spec.mod].emoji + " " + WIDGETS[spec.mod].name : "🎛 " + (title || "Hình tương tác"));
+  const hd = document.createElement("div"); hd.style.cssText = "display:flex;align-items:center;gap:10px;margin-bottom:8px"; hd.innerHTML = '<b style="flex:1;font-size:18px"></b>'; hd.firstChild.textContent = (spec && spec.type === "widget" && WIDGETS[spec.mod] ? WIDGETS[spec.mod].emoji + " " + WIDGETS[spec.mod].name : (spec && spec.type === "frac" ? "🍕 " + (title || "Phân số") : "🎛 " + (title || "Hình tương tác")));
   const x = document.createElement("button"); x.textContent = "✕ Đóng"; x.style.cssText = "padding:6px 14px;border-radius:9px;border:1px solid #1f6feb;background:transparent;color:#1f6feb;font-weight:600;cursor:pointer"; hd.appendChild(x);
   const m = document.createElement("div"); bx.append(hd, m); o.appendChild(bx); document.body.appendChild(o); vizMount(m, spec);
   const cl = () => o.remove(); x.onclick = cl; o.addEventListener("click", (e) => { if (e.target === o) cl(); }); return o;
@@ -711,10 +712,217 @@ function vizMountWidget(box, spec) {
   return { redraw() {}, stop() {} };
 }
 
+/* ===== 12. Phân số: biểu diễn · so sánh · bằng nhau/rút gọn · cộng · trừ · nhân (hình tròn, thanh, hình vuông, tia số) ===== */
+const FR_COL = { a: "#2F80ED", b: "#F2A900", r: "#27AE60", cut: "#F5A3A3" };
+const FR_MODES = [["rep", "Biểu diễn"], ["cmp", "So sánh"], ["eq", "Bằng nhau / rút gọn"], ["add", "Cộng"], ["sub", "Trừ"], ["mul", "Nhân"]];
+const FR_MODELS = [["circle", "Hình tròn"], ["bar", "Thanh"], ["square", "Hình vuông"], ["line", "Tia số"]];
+const frGcd = (a, b) => { a = Math.abs(a | 0); b = Math.abs(b | 0); while (b) { const t = a % b; a = b; b = t; } return a || 1; };
+const frLcm = (a, b) => (a / frGcd(a, b)) * b;
+const frInt = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(num(v, d))));
+const FR_U = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười"];
+function frWord(n, den) {
+  if (n <= 10) return den && n === 4 ? "tư" : FR_U[n];
+  const t = Math.floor(n / 10), u = n % 10, w = t === 1 ? "mười" : FR_U[t] + " mươi";
+  if (u === 0) return w; if (u === 1) return w + (t === 1 ? " một" : " mốt"); if (u === 5) return w + " lăm";
+  return w + " " + FR_U[u];
+}
+const frSay = (n, d) => (d === 1 ? frWord(n) : frWord(n) + " phần " + frWord(d, true));
+function frExact(n, d) { let t = d / frGcd(n, d); while (t % 2 === 0) t /= 2; while (t % 5 === 0) t /= 5; return t === 1; }
+const frDecStr = (n, d) => (frExact(n, d) ? "= " : "≈ ") + String(+(n / d).toFixed(frExact(n, d) ? 4 : 2)).replace(".", ",");
+const frPctStr = (n, d) => (frExact(n, d) ? "= " : "≈ ") + String(+((n / d) * 100).toFixed(frExact(n, d) ? 2 : 1)).replace(".", ",") + "%";
+
+/* chuẩn hóa: bảo đảm mọi giá trị nằm trong khoảng dùng được (mẫu 1–12; tử ≤ mẫu × số hình nguyên) */
+function frNorm(s) {
+  s = s || {};
+  const mode = FR_MODES.some((m) => m[0] === s.mode) ? s.mode : "rep", model = FR_MODELS.some((m) => m[0] === s.model) ? s.model : "circle";
+  const whole = frInt(s.whole, 1, 3, 1), mw = mode === "rep" || mode === "cmp" ? whole : 1;
+  const cl = (p, dn, dd) => { p = arr(p, [dn, dd]); const d = frInt(p[1], 1, 12, dd); return [frInt(p[0], 0, d * mw, dn), d]; };
+  let a = cl(s.a, 3, 4), b = cl(s.b, 1, 2);
+  if (mode === "sub" && a[0] * b[1] < b[0] * a[1]) { const t = a; a = b; b = t; }
+  const k = Math.min(frInt(s.k, 1, 6, 2), Math.max(1, Math.floor(48 / a[1])));
+  return { mode, model, whole, a, b, k, simp: !!s.simp, dec: s.dec !== false, pct: !!s.pct, words: s.words !== false, steps: s.steps !== false, title: s.title ? String(s.title).slice(0, 60) : undefined };
+}
+function frClean(s) { const n = frNorm(s), o = { type: "frac", mode: n.mode, model: n.model, a: n.a, b: n.b }; if (n.whole > 1) o.whole = n.whole; if (n.mode === "eq") { o.k = n.k; if (n.simp) o.simp = true; } if (!n.dec) o.dec = false; if (n.pct) o.pct = true; if (!n.words) o.words = false; if (!n.steps) o.steps = false; if (n.title) o.title = n.title; return o; }
+
+/* chữ phân số xếp chồng (tử trên, gạch, mẫu dưới) */
+const frW = (n, d, f) => Math.max(String(n).length, String(d).length) * f * 0.64 + f * 0.5;
+function frStack(x, y, n, d, f, col) {
+  const w = frW(n, d, f) - f * 0.2;
+  return txt(x, y - f * 0.62, n, { fs: f, b: 1, c: col }) + `<line x1="${x - w / 2}" y1="${y}" x2="${x + w / 2}" y2="${y}" stroke="${col || FC.ink}" stroke-width="${Math.max(2, f / 13)}" stroke-linecap="round"/>` + txt(x, y + f * 0.62, d, { fs: f, b: 1, c: col });
+}
+/* dãy biểu thức căn giữa: [{k:"f",n,d,c}] [{k:"t",t,c}] [{k:"m",w,n,d,c}] (hỗn số) */
+function frExpr(items, cx, cy, fs, maxW) {
+  const meas = (it, f) => (it.k === "t" ? String(it.t).length * f * 0.62 + f * 0.45 : it.k === "f" ? frW(it.n, it.d, f) : String(it.w).length * f * 0.64 + frW(it.n, it.d, f) + f * 0.1);
+  let f = fs, tot = items.reduce((s, it) => s + meas(it, f), 0);
+  if (tot > maxW) { f = Math.max(13, (fs * maxW) / tot); tot = items.reduce((s, it) => s + meas(it, f), 0); }
+  let x = cx - tot / 2, s = "";
+  items.forEach((it) => {
+    const w = meas(it, f);
+    if (it.k === "t") s += txt(x + w / 2, cy, it.t, { fs: f, b: 1, c: it.c });
+    else if (it.k === "f") s += frStack(x + w / 2, cy, it.n, it.d, f, it.c);
+    else { const ww = String(it.w).length * f * 0.64; s += txt(x + ww / 2, cy, it.w, { fs: f, b: 1, c: it.c }) + frStack(x + ww + frW(it.n, it.d, f) / 2, cy, it.n, it.d, f, it.c); }
+    x += w;
+  });
+  return s;
+}
+/* phần đuôi "= rút gọn", "= hỗn số" của một kết quả n/d */
+function frTail(n, d, col) {
+  const out = []; if (n === 0) return out; const g = frGcd(n, d);
+  if (g > 1) { n /= g; d /= g; if (d === 1) { out.push({ k: "t", t: "=" }, { k: "t", t: String(n), c: col }); return out; } out.push({ k: "t", t: "=" }, { k: "f", n, d, c: col }); }
+  if (n > d && d > 1) out.push({ k: "t", t: "=" }, { k: "m", w: Math.floor(n / d), n: n % d, d, c: col });
+  return out;
+}
+const frAtt = (tag, i) => (tag ? ` data-f="${tag}" data-p="${i}" style="cursor:pointer"` : "");
+
+/* các mô hình: mỗi hình nguyên chia d phần, tô n phần đầu (n có thể > d: vẽ nhiều hình nguyên) */
+function frCircle(cx, cy, r, n, d, col, tag, base) {
+  if (d === 1) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${n >= 1 ? col : "#fff"}" stroke="${FC.ink}" stroke-width="2.5"${frAtt(tag, base)}/>`;
+  let s = "";
+  for (let i = 0; i < d; i++) {
+    const a0 = -Math.PI / 2 + (2 * Math.PI * i) / d, a1 = -Math.PI / 2 + (2 * Math.PI * (i + 1)) / d, P = (a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)], p0 = P(a0), p1 = P(a1);
+    s += `<path d="M${cx} ${cy}L${p0[0].toFixed(1)} ${p0[1].toFixed(1)}A${r} ${r} 0 ${a1 - a0 > Math.PI + 1e-9 ? 1 : 0} 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}Z" fill="${i < n ? col : "#fff"}" stroke="${FC.ink}" stroke-width="2.2" stroke-linejoin="round"${frAtt(tag, base + i)}/>`;
+  }
+  return s;
+}
+function frSquare(x, y, side, n, d, col, tag, base) {
+  let rows = 1; for (let r = 1; r * r <= d; r++) if (d % r === 0) rows = r; const cols = d / rows, cw = side / cols, ch = side / rows; let s = "";
+  for (let i = 0; i < d; i++) { const r = Math.floor(i / cols), c = i % cols; s += `<rect x="${(x + c * cw).toFixed(1)}" y="${(y + r * ch).toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="${i < n ? col : "#fff"}" stroke="${FC.ink}" stroke-width="2"${frAtt(tag, base + i)}/>`; }
+  return s + `<rect x="${x}" y="${y}" width="${side}" height="${side}" fill="none" stroke="${FC.ink}" stroke-width="3"/>`;
+}
+function frBar(x, y, w, h, n, d, col, tag, base, cut) {
+  let s = ""; const cw = w / d;
+  for (let i = 0; i < d; i++) { const isCut = cut && i >= n - cut && i < n; s += `<rect x="${(x + i * cw).toFixed(1)}" y="${y}" width="${cw.toFixed(1)}" height="${h}" fill="${isCut ? FR_COL.cut : i < n ? col : "#fff"}" stroke="${FC.ink}" stroke-width="${d > 24 ? 1 : 2}"${frAtt(tag, base + i)}/>`; if (isCut && h >= 22) s += txt(x + (i + 0.5) * cw, y + h / 2, "×", { fs: Math.min(18, cw * 0.9, h * 0.7), b: 1, c: "#B03030" }); }
+  return s + `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${FC.ink}" stroke-width="2.8"/>`;
+}
+function frLine(X, Y, Wd, Ht, n, d, col, tag, wholes) {
+  const x0 = X + 18, u = (Wd - 36) / wholes, cy = Y + Ht / 2 + 6, ux = (v) => x0 + v * u; let s = "";
+  s += `<line x1="${ux(0)}" y1="${cy}" x2="${ux(wholes)}" y2="${cy}" stroke="${FC.ink}" stroke-width="3" stroke-linecap="round"/><path d="M${ux(wholes) + 4} ${cy - 6}L${ux(wholes) + 14} ${cy}L${ux(wholes) + 4} ${cy + 6}z" fill="${FC.ink}"/>`;
+  if (n > 0) s += `<line x1="${ux(0)}" y1="${cy}" x2="${ux(n / d)}" y2="${cy}" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`;
+  for (let i = 0; i <= wholes * d; i++) {
+    const whole = i % d === 0, px = ux(i / d); s += `<line x1="${px}" y1="${cy - (whole ? 13 : 8)}" x2="${px}" y2="${cy + (whole ? 13 : 8)}" stroke="${FC.ink}" stroke-width="${whole ? 3 : 2}"/>`;
+    if (whole) s += txt(px, cy + 28, String(i / d), { fs: 17, b: 1 }); else if (u / d >= 30) s += txt(px, cy + 24, i + "/" + d, { fs: 11, c: "#5d6b82" });
+  }
+  s += `<circle cx="${ux(n / d)}" cy="${cy}" r="9" fill="${col}" stroke="#fff" stroke-width="3"/>` + txt(ux(n / d), cy - 28, n + "/" + d, { fs: 18, b: 1, c: col });
+  for (let i = 0; i < wholes * d; i++) s += `<rect x="${ux(i / d).toFixed(1)}" y="${cy - 30}" width="${(u / d).toFixed(1)}" height="60" fill="#fff" fill-opacity="0.01"${frAtt(tag, i)}/>`;
+  return s;
+}
+function frShape(model, X, Y, Wd, Ht, n, d, col, tag) {
+  const c = Math.max(1, Math.ceil(n / d)), gap = 12; let s = "";
+  if (model === "line") return frLine(X, Y, Wd, Ht, n, d, col, tag, c);
+  if (model === "bar") { const bh = Math.max(18, Math.min(64, (Ht - (c - 1) * gap) / c)), tot = c * bh + (c - 1) * gap, y0 = Y + (Ht - tot) / 2; for (let k = 0; k < c; k++) s += frBar(X + 4, y0 + k * (bh + gap), Wd - 8, bh, Math.max(0, Math.min(d, n - k * d)), d, col, tag, k * d); return s; }
+  const side = Math.max(30, Math.min(Ht, (Wd - (c - 1) * gap) / c)), tot = c * side + (c - 1) * gap, x0 = X + (Wd - tot) / 2, y0 = Y + (Ht - side) / 2;
+  for (let k = 0; k < c; k++) { const nk = Math.max(0, Math.min(d, n - k * d)); s += model === "square" ? frSquare(x0 + k * (side + gap), y0, side, nk, d, col, tag, k * d) : frCircle(x0 + k * (side + gap) + side / 2, y0 + side / 2, side / 2 - 3, nk, d, col, tag, k * d); }
+  return s;
+}
+const frNote = (x, y, t, fs, c) => txt(x, y, t, { fs: fs || 14, c: c || "#5d6b82" });
+
+const FR_W = 620;
+function frRep(S) {
+  const [n, d] = S.a, H = 300; let b = frShape(S.model, 12, 14, 390, H - 28, n, d, FR_COL.a, "a");
+  b += frStack(512, 78, n, d, 62, FC.ink); const L = [], g = frGcd(n, d);
+  if (d > 1 && n > d && n % d) L.push("= " + Math.floor(n / d) + " " + (n % d) + "/" + d + "  (hỗn số)"); else if (d > 1 && n > 0 && n % d === 0) L.push("= " + n / d);
+  if (g > 1 && n > 0 && d / g > 1) L.push("= " + n / g + "/" + d / g + "  (rút gọn)");
+  if (S.dec) L.push(frDecStr(n, d)); if (S.pct) L.push(frPctStr(n, d));
+  let y = 176; L.forEach((t) => { b += txt(512, y, t, { fs: 17, b: 1 }); y += 26; });
+  if (S.words) b += txt(512, Math.min(y + 8, H - 18), "Đọc: " + frSay(n, d), { fs: 15, c: FR_COL.a, b: 1 });
+  return { w: FR_W, h: H, body: b };
+}
+function frCmp(S) {
+  const A = S.a, B = S.b, va = A[0] * B[1], vb = B[0] * A[1], sg = va > vb ? ">" : va < vb ? "<" : "=", side = S.model === "circle" || S.model === "square"; let b = "", ey;
+  if (side) { b += frShape(S.model, 10, 8, 292, 236, A[0], A[1], FR_COL.a, "a") + frShape(S.model, 318, 8, 292, 236, B[0], B[1], FR_COL.b, "b"); ey = 308; }
+  else { b += frShape(S.model, 10, 6, 600, S.model === "line" ? 100 : 108, A[0], A[1], FR_COL.a, "a") + frShape(S.model, 10, 120, 600, S.model === "line" ? 100 : 108, B[0], B[1], FR_COL.b, "b"); ey = 276; }
+  b += frExpr([{ k: "f", n: A[0], d: A[1], c: FR_COL.a }, { k: "t", t: sg, c: FC.red }, { k: "f", n: B[0], d: B[1], c: "#C98A00" }], FR_W / 2, ey, 44, 560);
+  let H = ey + 66;
+  if (S.steps) { const L = frLcm(A[1], B[1]), x = (A[0] * L) / A[1], y = (B[0] * L) / B[1]; b += frNote(FR_W / 2, ey + 62, A[1] === B[1] ? `Cùng mẫu số ${A[1]}: so sánh tử số ${A[0]} ${sg} ${B[0]}` : `Quy đồng mẫu số ${L}:  ${x}/${L} ${sg} ${y}/${L}`, 15); H += 24; }
+  return { w: FR_W, h: H, body: b };
+}
+function frEq(S) {
+  const [n, d] = S.a, g = frGcd(n, d); let n2, d2, op, lab;
+  if (S.simp) { n2 = n / g; d2 = d / g; op = "÷"; lab = g > 1 ? `chia cả tử và mẫu cho ${g}` : "phân số đã tối giản"; } else { n2 = n * S.k; d2 = d * S.k; op = "×"; lab = `nhân cả tử và mẫu với ${S.k}`; }
+  const x0 = 28, bw = FR_W - 56; let b = frBar(x0, 22, bw, 50, n, d, FR_COL.a, "", 0) + frBar(x0, 124, bw, 50, n2, d2, FR_COL.r, "", 0);
+  if (n > 0) b += `<line x1="${x0 + (bw * n) / d}" y1="14" x2="${x0 + (bw * n) / d}" y2="182" stroke="${FC.red}" stroke-width="2.2" stroke-dasharray="6 5"/>`;
+  { const lw = (lab.length + 3) * 9.6 + 20; b += `<rect x="${FR_W / 2 - lw / 2}" y="86" width="${lw}" height="24" rx="12" fill="#fff"/>` + txt(FR_W / 2, 98, "↓  " + lab, { fs: 16, b: 1, c: "#5d6b82" }); }
+  const it = [{ k: "f", n, d, c: FR_COL.a }, { k: "t", t: "=" }];
+  if (S.simp && g === 1) it.push({ k: "f", n: n2, d: d2, c: FR_COL.r }); else it.push({ k: "f", n: `${n}${op}${S.simp ? g : S.k}`, d: `${d}${op}${S.simp ? g : S.k}` }, { k: "t", t: "=" }, { k: "f", n: n2, d: d2, c: FR_COL.r });
+  b += frExpr(it, FR_W / 2, 252, 36, 580);
+  return { w: FR_W, h: 310, body: b };
+}
+function frAddSub(S) {
+  const sub = S.mode === "sub", A = S.a, B = S.b, L = frLcm(A[1], B[1]), same = A[1] === B[1], a2 = (A[0] * L) / A[1], b2 = (B[0] * L) / B[1], rn = sub ? a2 - b2 : a2 + b2, wh = Math.max(1, Math.ceil(rn / L)), op = sub ? "−" : "+";
+  const rows = same ? [[A[0], A[1], FR_COL.a, sub ? B[0] : 0], [B[0], B[1], FR_COL.b, 0], [rn, L, FR_COL.r, 0]] : [[A[0], A[1], FR_COL.a, 0], [B[0], B[1], FR_COL.b, 0], [a2, L, FR_COL.a, sub ? b2 : 0], [b2, L, FR_COL.b, 0], [rn, L, FR_COL.r, 0]];
+  const lx = 78, bx = 88, tw0 = FR_W - bx - 14, u = (tw0 - (wh - 1) * 12) / wh, bh = 30, pitch = 52; let b = "";
+  rows.forEach((r, i) => {
+    const y = 12 + i * pitch + (!same && i >= 2 ? 10 : 0) + (i === rows.length - 1 ? 8 : 0), cnt = i === rows.length - 1 ? wh : 1;
+    b += frStack(lx / 2 + 2, y + bh / 2, r[0], r[1], 17, r[2] === FR_COL.r ? "#1E8449" : r[2] === FR_COL.b ? "#C98A00" : FC.ink);
+    for (let k = 0; k < cnt; k++) b += frBar(bx + k * (u + 12), y, u, bh, Math.max(0, Math.min(r[1], r[0] - k * r[1])), r[1], r[2], "", 0, r[3] && k === 0 ? r[3] : 0);
+  });
+  if (!same) b += frNote(FR_W / 2, 110, `quy đồng mẫu số ${L}`, 13);
+  const ex = 12 + rows.length * pitch + 40;
+  const it = same ? [{ k: "f", n: A[0], d: A[1], c: FR_COL.a }, { k: "t", t: op }, { k: "f", n: B[0], d: B[1], c: "#C98A00" }, { k: "t", t: "=" }, { k: "f", n: `${A[0]}${op}${B[0]}`, d: L }, { k: "t", t: "=" }, { k: "f", n: rn, d: L, c: "#1E8449" }]
+    : [{ k: "f", n: A[0], d: A[1], c: FR_COL.a }, { k: "t", t: op }, { k: "f", n: B[0], d: B[1], c: "#C98A00" }, { k: "t", t: "=" }, { k: "f", n: a2, d: L, c: FR_COL.a }, { k: "t", t: op }, { k: "f", n: b2, d: L, c: "#C98A00" }, { k: "t", t: "=" }, { k: "f", n: rn, d: L, c: "#1E8449" }];
+  b += frExpr(it.concat(frTail(rn, L, "#1E8449")), FR_W / 2, ex + 8, 30, 590);
+  return { w: FR_W, h: ex + 58, body: b };
+}
+function frMul(S) {
+  const A = S.a, B = S.b, cols = A[1], rows = B[1], side = 252, x0 = 26, y0 = 30, cw = side / cols, ch = side / rows; let b = "";
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const ia = c < A[0], ib = r < B[0]; b += `<rect x="${(x0 + c * cw).toFixed(1)}" y="${(y0 + r * ch).toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="${ia && ib ? "#27AE60" : ia ? "#A9CBF7" : ib ? "#F9DA8B" : "#fff"}" stroke="${FC.ink}" stroke-width="1.6"/>`; }
+  b += `<rect x="${x0}" y="${y0}" width="${side}" height="${side}" fill="none" stroke="${FC.ink}" stroke-width="3"/>`;
+  const cx = 448, mw = 318, pn = A[0] * B[0], pd = A[1] * B[1];
+  b += frExpr([{ k: "f", n: A[0], d: A[1], c: FR_COL.a }, { k: "t", t: "×" }, { k: "f", n: B[0], d: B[1], c: "#C98A00" }], cx, 62, 36, mw);
+  b += frExpr([{ k: "t", t: "=" }, { k: "f", n: `${A[0]}×${B[0]}`, d: `${A[1]}×${B[1]}` }], cx, 152, 32, mw);
+  b += frExpr([{ k: "t", t: "=" }, { k: "f", n: pn, d: pd, c: "#1E8449" }].concat(frTail(pn, pd, "#1E8449")), cx, 240, 32, mw);
+  b += frNote(cx, 306, `Phần xanh lá đậm: ${pn} ô trong tổng ${pd} ô`, 14);
+  return { w: FR_W, h: 330, body: b };
+}
+function figFrac(s) { const S = frNorm(s), r = S.mode === "cmp" ? frCmp(S) : S.mode === "eq" ? frEq(S) : S.mode === "add" || S.mode === "sub" ? frAddSub(S) : S.mode === "mul" ? frMul(S) : frRep(S); return wrap(r.w, r.h, r.body, S.title); }
+FIGS.frac = figFrac;
+
+/* Giao diện tương tác: kéo thanh trượt tử/mẫu, bấm vào hình để tô, đổi chế độ và mô hình ngay khi dạy */
+function vizMountFrac(box, spec) {
+  box.innerHTML = ""; box.classList.add("vzbox");
+  const S = frNorm(spec), init = frNorm(spec), sync = [];
+  const sv = document.createElement("div"); sv.className = "vzsvg"; sv.style.cssText = "background:#fff;border-radius:10px;border:1px solid #dbe2ee;padding:4px;text-align:center;user-select:none;-webkit-user-select:none";
+  const tabs = document.createElement("div"), mdl = document.createElement("div"), sl = document.createElement("div"), opt = document.createElement("div");
+  tabs.style.cssText = mdl.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center"; sl.style.cssText = "margin-top:8px;display:grid;gap:6px"; opt.style.cssText = "margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:15px";
+  const hint = document.createElement("div"); hint.style.cssText = "font-size:13px;color:#5d6b82;margin:4px 2px";
+  const fix = () => {
+    S.a[1] = frInt(S.a[1], 1, 12, 4); S.b[1] = frInt(S.b[1], 1, 12, 2); const mw = S.mode === "rep" || S.mode === "cmp" ? S.whole : 1;
+    S.a[0] = frInt(S.a[0], 0, S.a[1] * mw, 0); S.b[0] = frInt(S.b[0], 0, S.b[1] * mw, 0);
+    if (S.mode === "sub") while (S.b[0] > 0 && S.b[0] * S.a[1] > S.a[0] * S.b[1]) S.b[0]--;
+    S.k = Math.min(frInt(S.k, 1, 6, 2), Math.max(1, Math.floor(48 / S.a[1])));
+  };
+  const draw = () => { try { sv.innerHTML = figFrac(S).svg; const e = sv.querySelector("svg"); if (e) { e.removeAttribute("width"); e.removeAttribute("height"); e.style.cssText = "max-width:100%;width:auto;height:min(56vh,620px)"; } } catch (e) { sv.textContent = "Không vẽ được: " + e.message; } hint.textContent = S.mode === "rep" ? "👆 Bấm vào từng phần của hình để tô, hoặc kéo thanh trượt tử số / mẫu số." : S.mode === "cmp" ? "👆 Bấm vào hình để tô từng phần; kéo thanh trượt để đổi hai phân số rồi so sánh." : "Kéo thanh trượt để đổi phân số; hình và phép tính đổi theo."; };
+  const upd = () => { fix(); sync.forEach((f) => f()); draw(); };
+  const btn = (t, on, f) => { const b = document.createElement("button"); b.textContent = t; b.style.cssText = "padding:5px 12px;border-radius:8px;border:1px solid #1f6feb;font-weight:600;cursor:pointer;" + (on ? "background:#1f6feb;color:#fff" : "background:transparent;color:#1f6feb"); b.onclick = f; return b; };
+  const row = (label, col, get, set, mn, mxf) => {
+    const r = document.createElement("div"); r.style.cssText = "display:grid;grid-template-columns:104px 1fr 34px;gap:10px;align-items:center";
+    const lb = document.createElement("b"); lb.style.cssText = "font-size:16px;color:" + col; lb.textContent = label; const rg = document.createElement("input"); rg.type = "range"; rg.min = mn; rg.step = 1; rg.style.cssText = "width:100%;height:28px"; const v = document.createElement("b"); v.style.cssText = "font-size:17px;color:#183F69;text-align:right";
+    const f = () => { rg.max = mxf(); rg.value = get(); v.textContent = get(); }; rg.oninput = () => { set(+rg.value); upd(); }; r.append(lb, rg, v); sl.appendChild(r); sync.push(f);
+  };
+  const chk = (t, k, extra) => { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = !!S[k]; c.style.cssText = "width:auto;margin-right:6px"; c.onchange = () => { S[k] = c.checked; if (extra) extra(); upd(); }; l.append(c, t); opt.appendChild(l); };
+  const build = () => {
+    tabs.innerHTML = mdl.innerHTML = sl.innerHTML = opt.innerHTML = ""; sync.length = 0;
+    FR_MODES.forEach(([k, t]) => tabs.appendChild(btn(t, S.mode === k, () => { S.mode = k; if (k === "sub" && S.a[0] * S.b[1] < S.b[0] * S.a[1]) { const t0 = S.a; S.a = S.b; S.b = t0; } fix(); build(); })));
+    if (S.mode === "rep" || S.mode === "cmp") FR_MODELS.forEach(([k, t]) => mdl.appendChild(btn(t, S.model === k, () => { S.model = k; build(); })));
+    const mxA = () => S.a[1] * (S.mode === "rep" || S.mode === "cmp" ? S.whole : 1), mxB = () => S.b[1] * (S.mode === "cmp" ? S.whole : 1), two = S.mode !== "rep" && S.mode !== "eq";
+    row(two ? "Tử số 1" : "Tử số", FR_COL.a, () => S.a[0], (v) => { S.a[0] = v; }, 0, mxA); row(two ? "Mẫu số 1" : "Mẫu số", FR_COL.a, () => S.a[1], (v) => { S.a[1] = v; }, 1, () => 12);
+    if (two) { row("Tử số 2", "#C98A00", () => S.b[0], (v) => { S.b[0] = v; }, 0, mxB); row("Mẫu số 2", "#C98A00", () => S.b[1], (v) => { S.b[1] = v; }, 1, () => 12); }
+    if (S.mode === "eq") { const sb = btn("✂ Rút gọn về tối giản", S.simp, () => { S.simp = !S.simp; build(); }); row("Nhân với", FR_COL.r, () => S.k, (v) => { S.k = v; if (S.simp) { S.simp = false; sb.style.background = "transparent"; sb.style.color = "#1f6feb"; } }, 1, () => Math.max(1, Math.min(6, Math.floor(48 / S.a[1])))); mdl.appendChild(sb); }
+    if (S.mode === "rep") { chk("Hiện số thập phân", "dec"); chk("Hiện phần trăm", "pct"); chk("Hiện cách đọc", "words"); }
+    if (S.mode === "rep" || S.mode === "cmp") { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = S.whole > 1; c.style.cssText = "width:auto;margin-right:6px"; c.onchange = () => { S.whole = c.checked ? 2 : 1; fix(); upd(); }; l.append(c, "Cho phép phân số lớn hơn 1"); opt.appendChild(l); }
+    if (S.mode === "cmp") chk("Hiện cách so sánh (quy đồng)", "steps");
+    const rs = btn("↺ Về ban đầu", false, () => { Object.assign(S, init, { a: init.a.slice(), b: init.b.slice() }); build(); }); opt.appendChild(rs);
+    fix(); sync.forEach((f) => f()); draw();
+  };
+  sv.addEventListener("click", (e) => { const p = e.target.closest && e.target.closest("[data-p]"); if (!p) return; const f = p.getAttribute("data-f"), i = +p.getAttribute("data-p"); if (!S[f]) return; S[f][0] = S[f][0] === i + 1 ? i : i + 1; upd(); });
+  box.append(sv, hint, tabs, mdl, sl, opt); build();
+  return { redraw: draw, stop() {} };
+}
+
 function renderFigure(spec) {
   try { const f = FIGS[spec && spec.type]; if (!f) return null; const r = f(spec); return { svg: r.svg, ratio: r.w / r.h, link: r.link }; } catch (e) { return null; }
 }
-if (false && typeof module !== "undefined") module.exports = { renderFigure, FIGS, fnCompile, fnPretty, funcPrep };
+if (false && typeof module !== "undefined") module.exports = { renderFigure, FIGS, fnCompile, fnPretty, funcPrep, frNorm, frClean };
 /* ====== Thư viện dựng bài giảng: bố cục dùng chung cho xem trước và .pptx ====== */
 const SW = 10, SH = 5.625;
 const THEMES = {
@@ -1259,7 +1467,7 @@ ACT.vzopen=d=>{const s=LESSON&&LESSON.slides[+d.i];if(s&&s.fig)vizModal(s.fig,s.
 function slideHtml(i,stp){const s=LESSON.slides[i],th=THEMES[STY]||THEMES.sang;let h=`<div style="position:absolute;inset:0;background:#${th.bg};display:block"></div>`;
  for(const o of layoutSlide({...s,visual:visualOf(s)},th,{idx:i,total:LESSON.slides.length,logo:slideBrand().logo,brand:slideBrand().name})){if(o.fb!=null)continue;const hide=o.step>=stp&&o.step>=0;
   let css=`left:${o.x/SW*100}%;top:${o.y/SH*100}%;width:${o.w/SW*100}%;height:${o.h/SH*100}%;`;
-  if(o.k==="img"){h+=`<img class="${hide?"h":""}"${o.step>=0?` data-s="${o.step}"`:""} src="${esc(o.src)}" style="${esc(css+(o.round?"border-radius:50%;":""))}">`;if(o.name==="hinh"&&vzOn(s))h+=`<div class="vzb" data-act="vzopen" data-i="${i}" style="left:${(o.x+o.w)/SW*100}%;top:${(o.y+o.h)/SH*100}%">${s.fig.type==="widget"?"🎮 Chạm để mở "+esc((WIDGETS[s.fig.mod]||{}).name||"mô-đun"):s.fig.type==="solid"?"🧊 Chạm để xoay hình":"🎛 Chạm để kéo thanh trượt"}</div>`;continue}
+  if(o.k==="img"){h+=`<img class="${hide?"h":""}"${o.step>=0?` data-s="${o.step}"`:""} src="${esc(o.src)}" style="${esc(css+(o.round?"border-radius:50%;":""))}">`;if(o.name==="hinh"&&vzOn(s))h+=`<div class="vzb" data-act="vzopen" data-i="${i}" style="left:${(o.x+o.w)/SW*100}%;top:${(o.y+o.h)/SH*100}%">${s.fig.type==="widget"?"🎮 Chạm để mở "+esc((WIDGETS[s.fig.mod]||{}).name||"mô-đun"):s.fig.type==="solid"?"🧊 Chạm để xoay hình":s.fig.type==="frac"?"🍕 Chạm để tô và đổi phân số":"🎛 Chạm để kéo thanh trượt"}</div>`;continue}
   if(o.fill)css+=`background:#${o.fill};`;if(o.line)css+=`border:${(o.lw||1)*K}cqw solid #${o.line};`;if(o.k==="ellipse")css+="border-radius:50%;";if(o.k==="round")css+="border-radius:1.2cqw;";
   if(o.text!=null){css+=`font-size:${o.fs*K}cqw;color:#${o.c};font-weight:${o.b?700:400};justify-content:${o.al==="c"?"center":o.al==="r"?"flex-end":"flex-start"};align-items:${o.va==="m"?"center":"flex-start"};text-align:${o.al==="c"?"center":o.al==="r"?"right":"left"};`;css+=o.k==="text"?"padding:0;":`padding:${4*K}cqw ${(o.mr||7)*K}cqw ${4*K}cqw ${7*K}cqw;`}
   h+=`<div class="${hide?"h":""}"${o.step>=0?` data-s="${o.step}"`:""} style="${esc(css)}">${o.text!=null?`<span style="display:block;width:100%">${esc(o.text)}</span>`:""}</div>`}
@@ -2338,7 +2546,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1796218162";
+const BUILD="1796219751";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
