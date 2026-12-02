@@ -129,6 +129,12 @@ service cloud.firestore {
       match /results/{uid} {
         allow read, delete: if signed() && (request.auth.uid == uid || asg(aid).teacherId == request.auth.uid);
         allow create, update: if signed() && request.auth.uid == uid && liveOk(aid);
+        // Nét viết/vẽ của học sinh trên bài về nhà: chỉ chủ nhân ghi, chủ nhân và giáo viên của bài giao đọc
+        match /ink/{k} {
+          allow read: if signed() && (request.auth.uid == uid || asg(aid).teacherId == request.auth.uid);
+          allow create, update: if signed() && request.auth.uid == uid && liveOk(aid) && k.matches('^[0-9]{1,4}_' + request.auth.uid + '$') && request.resource.data.keys().hasOnly(['slide','by','name','strokes','t','pa','pb']) && request.resource.data.strokes is list && request.resource.data.strokes.size() <= 4000;
+          allow delete: if signed() && (request.auth.uid == uid || asg(aid).teacherId == request.auth.uid);
+        }
       }
     }
     match /live/{aid} {
