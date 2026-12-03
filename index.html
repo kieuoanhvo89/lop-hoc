@@ -919,10 +919,68 @@ function vizMountFrac(box, spec) {
   return { redraw: draw, stop() {} };
 }
 
+/* ===== 13. Hình tự do: AI vẽ SVG theo đề, làm sạch bằng danh sách cho phép (không script, không ảnh ngoài, không style) ===== */
+const SV_EL = new Set(["g", "line", "polyline", "polygon", "rect", "circle", "ellipse", "path", "text", "tspan", "defs", "marker"]);
+const SV_AT = { x: "x", y: "y", x1: "x1", y1: "y1", x2: "x2", y2: "y2", cx: "cx", cy: "cy", r: "r", rx: "rx", ry: "ry", width: "width", height: "height", points: "points", d: "d", transform: "transform", fill: "fill", stroke: "stroke", "stroke-width": "stroke-width", "stroke-dasharray": "stroke-dasharray", "stroke-linecap": "stroke-linecap", "stroke-linejoin": "stroke-linejoin", opacity: "opacity", "fill-opacity": "fill-opacity", "stroke-opacity": "stroke-opacity", "font-size": "font-size", "font-family": "font-family", "font-weight": "font-weight", "font-style": "font-style", "text-anchor": "text-anchor", "dominant-baseline": "dominant-baseline", id: "id", "marker-end": "marker-end", "marker-start": "marker-start", markerwidth: "markerWidth", markerheight: "markerHeight", refx: "refX", refy: "refY", orient: "orient", markerunits: "markerUnits", "fill-rule": "fill-rule", dx: "dx", dy: "dy", "letter-spacing": "letter-spacing", "text-decoration": "text-decoration" };
+const svDec = (t) => t.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => { e = e.toLowerCase(); if (e === "amp") return "&"; if (e === "lt") return "<"; if (e === "gt") return ">"; if (e === "quot") return '"'; if (e === "apos") return "'"; const c = e[1] === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return c > 31 && c < 65536 ? String.fromCharCode(c) : ""; });
+const svEsc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function svAttrs(raw) {
+  let out = ""; const re = /([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g; let m, n = 0;
+  while ((m = re.exec(raw)) && n < 30) {
+    const k = SV_AT[m[1].toLowerCase()]; if (!k) continue; let v = svDec(m[2] != null ? m[2] : m[3]).trim();
+    if (v.length > (k === "d" || k === "points" ? 6000 : 400)) continue;
+    if (/[<>]|javascript:|data:|expression|@import|&/i.test(v)) continue;
+    if (/url\(/i.test(v)) { if (!/^url\(\s*#[\w-]{1,30}\s*\)$/.test(v)) continue; v = v.replace(/#([\w-]+)/, "#svf-$1"); }
+    if (k === "id") { if (!/^[\w-]{1,30}$/.test(v)) continue; v = "svf-" + v; }
+    out += ` ${k}="${svEsc(v)}"`; n++;
+  }
+  return out;
+}
+/* trả về {vb:[x,y,w,h], body} hoặc null nếu không có gì vẽ được */
+function svgClean(src) {
+  src = String(src || ""); if (src.length > 60000) return null;
+  src = src.replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "").replace(/<\?[\s\S]*?\?>/g, "").replace(/<!DOCTYPE[^>]*>/gi, "");
+  const re = /<(\/?)([a-zA-Z][\w:.-]*)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>|([^<]+)|</g;
+  let m, root = null, body = "", stack = [], skip = 0, count = 0;
+  while ((m = re.exec(src))) {
+    if (m[5] != null) { const top = stack[stack.length - 1]; if (!skip && top && (top === "text" || top === "tspan")) { const t = svEsc(svDec(m[5])).slice(0, 200); if (t.trim()) body += t; } continue; }
+    if (!m[2]) continue;
+    let name = m[2].toLowerCase().replace(/^svg:/, ""), closing = !!m[1], self = !!m[4];
+    if (closing) {
+      if (skip) { skip--; continue; }
+      if (name === "svg" && !stack.length) continue;
+      const i = stack.lastIndexOf(name === "svg" ? "g" : name); if (i < 0) continue;
+      while (stack.length > i) body += `</${stack.pop()}>`; continue;
+    }
+    if (name === "svg" && !root) { root = m[3] || " "; if (self) break; continue; }
+    if (name === "svg") name = "g";
+    if (skip) { if (!self) skip++; continue; }
+    if (!SV_EL.has(name) || ++count > 600) { if (!self) skip = 1; continue; }
+    const at = name === "g" ? svAttrs(m[3]).replace(/ (?:x|y|width|height)="[^"]*"/g, "") : svAttrs(m[3]);
+    body += `<${name}${at}${self ? "/>" : ">"}`; if (!self) stack.push(name);
+  }
+  while (stack.length) body += `</${stack.pop()}>`;
+  if (!root && !body) return null; if (!/<(line|polyline|polygon|rect|circle|ellipse|path|text)\b/.test(body)) return null;
+  let vb = null; const g = (k) => { const r = new RegExp("(?:^|\\s)" + k + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "i").exec(root || ""); return r ? (r[1] != null ? r[1] : r[2]) : null; };
+  const v = (g("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+  if (v.length === 4 && v.every(isFinite) && v[2] > 0 && v[3] > 0) vb = v; else { const w = parseFloat(g("width")), h = parseFloat(g("height")); vb = w > 0 && h > 0 ? [0, 0, w, h] : [0, 0, 600, 360]; }
+  vb = [vb[0], vb[1], Math.min(vb[2], 4000), Math.min(vb[3], 4000)].map((x) => +x.toFixed(2));
+  if (body.length > 40000) return null;
+  return { vb, body };
+}
+const svgPack = (c) => `<svg viewBox="${c.vb.join(" ")}">${c.body}</svg>`;
+function svgSpec(f) { const c = svgClean(f && f.svg); if (!c) return null; const o = { type: "svg", svg: svgPack(c) }; if (f.title) o.title = String(f.title).slice(0, 60); return o; }
+function figSvg(s) {
+  const c = svgClean(s.svg); if (!c) throw new Error("svg");
+  const W = 640, H = Math.max(140, Math.min(900, Math.round((W * c.vb[3]) / c.vb[2])));
+  return wrap(W, H, `<svg x="0" y="0" width="${W}" height="${H}" viewBox="${c.vb.join(" ")}" overflow="hidden" preserveAspectRatio="xMidYMid meet"><g font-family="Arial,sans-serif">${c.body}</g></svg>`, s.title);
+}
+FIGS.svg = figSvg;
+
 function renderFigure(spec) {
   try { const f = FIGS[spec && spec.type]; if (!f) return null; const r = f(spec); return { svg: r.svg, ratio: r.w / r.h, link: r.link }; } catch (e) { return null; }
 }
-if (false && typeof module !== "undefined") module.exports = { renderFigure, FIGS, fnCompile, fnPretty, funcPrep, frNorm, frClean };
+if (false && typeof module !== "undefined") module.exports = { renderFigure, FIGS, fnCompile, fnPretty, funcPrep, frNorm, frClean, svgClean, svgSpec };
 /* ====== Thư viện dựng bài giảng: bố cục dùng chung cho xem trước và .pptx ====== */
 const SW = 10, SH = 5.625;
 const THEMES = {
@@ -2546,7 +2604,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1796219751";
+const BUILD="1796300526";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
