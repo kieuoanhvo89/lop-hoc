@@ -2646,7 +2646,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1796466277";
+const BUILD="1796475197";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
@@ -3317,9 +3317,9 @@ function gotoSlide(i){P.cur=i;const s=P.sl[i];P.st=(s.ok||s.gave)?clicks(i):0;P.
 /* ===== Game thi đua: đua xe, chạy thi, bắn máy bay, kéo co, đá banh ===== */
 /* Phần 1: câu hỏi, ngân hàng câu hỏi, nhập dán, lời nhắc AI */
 const GM_GAMES={
- car:{n:"Đua xe",e:"🏎️",t:"race",c:["#f97316","#dc2626"],d:"Mỗi câu đúng, xe tiến lên một đoạn. Xe nào về đích trước thì thắng."},
- run:{n:"Chạy thi",e:"🏃",t:"race",c:["#22c55e","#0d9488"],d:"Mỗi câu đúng, vận động viên chạy thêm một đoạn. Ai chạm vạch đích trước thì thắng."},
- jet:{n:"Bắn máy bay",e:"✈️",t:"shoot",c:["#38bdf8","#4f46e5"],d:"Mỗi câu đúng bắn trúng máy bay của mình một phát. Hạ đủ số máy bay trước thì thắng."},
+ car:{n:"Đua xe",e:"🏎️",t:"race",c:["#f97316","#dc2626"],d:"Mỗi câu đúng, xe tiến lên một đoạn. Ai về đích trước là nhất; game chỉ kết thúc khi mọi bạn về đích hoặc làm hết bộ câu hỏi (hay cô bấm kết thúc)."},
+ run:{n:"Chạy thi",e:"🏃",t:"race",c:["#22c55e","#0d9488"],d:"Mỗi câu đúng, vận động viên chạy thêm một đoạn. Ai chạm vạch đích trước là nhất; game chỉ kết thúc khi mọi bạn về đích hoặc làm hết bộ câu hỏi (hay cô bấm kết thúc)."},
+ jet:{n:"Bắn máy bay",e:"✈️",t:"shoot",c:["#38bdf8","#4f46e5"],d:"Mỗi câu đúng bắn trúng máy bay của mình một phát. Ai hạ đủ máy bay trước là nhất; game chỉ kết thúc khi mọi bạn hạ đủ hoặc làm hết bộ câu hỏi (hay cô bấm kết thúc)."},
  tug:{n:"Kéo co",e:"💪",t:"tug",c:["#f59e0b","#b45309"],d:"Hai đội kéo dây. Mỗi câu đúng kéo dây về phía đội mình, kéo qua vạch là thắng."},
  soc:{n:"Đá banh",e:"⚽",t:"ball",c:["#16a34a","#15803d"],d:"Hai đội đá banh. Mỗi câu đúng đẩy bóng về khung thành đối phương, bóng vào lưới là ghi bàn."}
 };
@@ -3475,15 +3475,19 @@ const GM_SVG={
  man:c=>`<svg viewBox="0 0 40 72"><circle cx="20" cy="9" r="7.5" fill="#fcd9b6"/><path d="M12 18h16l7 21-6 2-4-10v14l5 15h-6l-5-12-5 12H8l5-15V31l-4 10-6-2z" fill="${c}"/></svg>`
 };
 /* ---- trạng thái trận đấu ---- */
-function gmMake(c){const gg=GM_GAMES[c.k];return{k:c.k,type:gg.t,tg:c.tg||10,K:c.K||8,gw:c.gw||3,hp:3,ents:{},ord:[],sz:[1,1],goals:[0,0],base:0,over:false,win:null,ev:null,dom:null}}
+function gmMake(c){const gg=GM_GAMES[c.k];return{k:c.k,type:gg.t,tg:c.tg||10,K:c.K||8,gw:c.gw||3,hp:3,ents:{},ord:[],sz:[1,1],goals:[0,0],base:0,over:false,win:null,nfin:0,ev:null,dom:null}}
 function gmAddEnt(g,id,name,col,team){if(g.ents[id])return;g.ents[id]={id,n:name,c:col,v:0,t:0,team:team==null?-1:team};g.ord.push(id)}
 function gmD(g){const a=g.ents.t0,b=g.ents.t1;if(!a||!b)return 0;const av=(g.sz[0]+g.sz[1])/2||1;return a.v*(av/(g.sz[0]||1))-b.v*(av/(g.sz[1]||1))}
-function gmHit(g,id,now){const e=g.ents[id];if(!e||g.over)return null;e.v++;e.t=now||Date.now();g.ev={id,k:"hit"};
- if(g.type==="race"||g.type==="shoot"){if(e.v>=g.tg){g.over=true;g.win=id;g.ev.k="win"}else if(g.type==="shoot"&&e.v%g.hp===0)g.ev.k="down"}
+function gmHit(g,id,now){const e=g.ents[id];if(!e||g.over||e.fin)return null;e.v++;e.t=now||Date.now();g.ev={id,k:"hit"};
+ if(g.type==="race"||g.type==="shoot"){if(e.v>=g.tg){e.fin=++g.nfin;if(g.win==null)g.win=id;g.ev.k=g.nfin===1?"win":"down";if(g.ord.every(i=>g.ents[i].fin))g.over=true}else if(g.type==="shoot"&&e.v%g.hp===0)g.ev.k="down"}
  else{const d=gmD(g);if(g.type==="tug"){if(Math.abs(d)>=g.K){g.over=true;g.win=d>0?0:1;g.ev.k="win"}}
   else{const dd=d-g.base;if(Math.abs(dd)>=g.K){const t=dd>0?0:1;g.goals[t]++;g.base=d;g.ev.k="goal";g.ev.t=t;if(g.goals[t]>=g.gw){g.over=true;g.win=t;g.ev.k="win"}}}}
  return g.ev}
-const gmRank=g=>g.ord.map(id=>g.ents[id]).sort((a,b)=>b.v-a.v||(a.t||9e15)-(b.t||9e15)||String(a.n).localeCompare(b.n));
+const gmRank=g=>g.ord.map(id=>g.ents[id]).sort((a,b)=>b.v-a.v||(a.fin||1e9)-(b.fin||1e9)||(a.t||9e15)-(b.t||9e15)||String(a.n).localeCompare(b.n));
+function gmForceEnd(g){if(!g||g.over)return;g.over=true;g.ev=null;if(g.win!=null)return;
+ if(g.type==="race"||g.type==="shoot"){const r=gmRank(g);if(r.length&&r[0].v>0&&(r.length<2||r[1].v<r[0].v)){g.win=r[0].id;g.lead=true}}
+ else if(g.type==="tug"){const d=gmD(g);if(d!==0){g.win=d>0?0:1;g.lead=true}}
+ else{if(g.goals[0]!==g.goals[1])g.win=g.goals[0]>g.goals[1]?0:1;else{const d=gmD(g)-g.base;if(d!==0)g.win=d>0?0:1}if(g.win!=null)g.lead=true}}
 const gmWinName=g=>g.win==null?"":(g.type==="race"||g.type==="shoot"?(g.ents[g.win]||{}).n:(g.ents["t"+g.win]||{}).n)||"";
 /* ---- dựng màn chơi ---- */
 function gmBuild(box,g){const nm=e=>esc(e.n);let h="";
@@ -3498,8 +3502,8 @@ function gmBuild(box,g){const nm=e=>esc(e.n);let h="";
  g.dom=dom}
 const gmRestart=(el,c)=>{if(!el)return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
 function gmPaint(g,quiet){const box=g.dom&&g.dom.box;if(!box)return;if(g.dom.n!==g.ord.length)gmBuild(box,g);const ev=quiet?null:g.ev;
- if(g.type==="race"){g.ord.forEach(id=>{const L=g.dom.l[id],e=g.ents[id];if(!L)return;const p=Math.min(1,e.v/g.tg),vh=L.querySelector(".vh");vh.style.left=p*100+"%";vh.style.transform=`translate(-${p*100}%,-50%)`;L.querySelector(".sc").textContent=e.v+"/"+g.tg;L.classList.toggle("win",g.win===id)});if(ev&&g.dom.l[ev.id])gmRestart(g.dom.l[ev.id],"pop")}
- else if(g.type==="shoot"){const np=Math.round(g.tg/g.hp);g.ord.forEach(id=>{const L=g.dom.l[id],e=g.ents[id];if(!L)return;const dn=Math.floor(e.v/g.hp),left=e.v>=g.tg?0:g.hp-(e.v%g.hp);L.querySelector(".hpb i").style.width=(left/g.hp*100)+"%";L.querySelector(".sc").textContent="Hạ "+dn+"/"+np+" máy bay";L.classList.toggle("win",g.win===id)});
+ if(g.type==="race"){g.ord.forEach(id=>{const L=g.dom.l[id],e=g.ents[id];if(!L)return;const p=Math.min(1,e.v/g.tg),vh=L.querySelector(".vh");vh.style.left=p*100+"%";vh.style.transform=`translate(-${p*100}%,-50%)`;L.querySelector(".sc").textContent=e.fin?"🏁 #"+e.fin:e.v+"/"+g.tg;L.classList.toggle("win",g.win===id);L.classList.toggle("done",!!e.fin)});if(ev&&g.dom.l[ev.id])gmRestart(g.dom.l[ev.id],"pop")}
+ else if(g.type==="shoot"){const np=Math.round(g.tg/g.hp);g.ord.forEach(id=>{const L=g.dom.l[id],e=g.ents[id];if(!L)return;const dn=Math.floor(e.v/g.hp),left=e.v>=g.tg?0:g.hp-(e.v%g.hp);L.querySelector(".hpb i").style.width=(left/g.hp*100)+"%";L.querySelector(".sc").textContent=e.fin?"🏁 Hạng "+e.fin:"Hạ "+dn+"/"+np+" máy bay";L.classList.toggle("win",g.win===id);L.classList.toggle("done",!!e.fin)});
   if(ev&&g.dom.l[ev.id]){const L=g.dom.l[ev.id];gmRestart(L,"fire");if(ev.k==="down"||ev.k==="win")setTimeout(()=>gmRestart(L,"boom"),380)}}
  else if(g.type==="tug"){const d=gmD(g),p=Math.max(-1,Math.min(1,d/g.K)),r=box.querySelector(".gmt");if(!r)return;r.querySelector(".grp").style.transform=`translateX(${(-p*24).toFixed(2)}%)`;const sc=r.querySelectorAll(".tm .sc");sc.forEach((s,i)=>s.textContent=g.ents["t"+i].v+" câu đúng");
   r.querySelectorAll(".pp").forEach(x=>{if(ev&&ev.id){x.classList.remove("jerk");void x.offsetWidth;x.classList.add("jerk")}})}
@@ -3509,8 +3513,8 @@ function gmPaint(g,quiet){const box=g.dom&&g.dom.box;if(!box)return;if(g.dom.n!=
  if(ev){if(ev.k==="win")gmSfx.win();else if(ev.k==="goal")gmSfx.goal();else if(ev.k==="down")gmSfx.down();else gmSfx.hit()}}
 /* màn kết thúc dùng chung */
 function gmEndHtml(g,extra){const w=gmWinName(g),race=g.type==="race"||g.type==="shoot",rk=gmRank(g);
- return`<div class="gmend"><div style="font-size:72px;line-height:1">🏆</div><h1>${w?esc(w)+" thắng!":"Kết thúc"}</h1>${g.type==="ball"?`<h2>${esc(g.ents.t0.n)} ${g.goals[0]} – ${g.goals[1]} ${esc(g.ents.t1.n)}</h2>`:""}
- <div class="gmtb"><table class="qt"><tr><th>Hạng</th><th>${race&&g.ord.length&&String(g.ord[0])[0]!=="t"?"Tên":"Đội"}</th><th class="n">Số câu đúng</th></tr>${rk.slice(0,12).map((e,i)=>`<tr><td>${medal(i+1)}</td><td><span class="dot" style="background:${e.c}"></span>${esc(e.n)}</td><td class="n"><b>${e.v}</b></td></tr>`).join("")}</table></div>${extra||""}</div>`}
+ return`<div class="gmend"><div style="font-size:72px;line-height:1">🏆</div><h1>${w?esc(w)+(g.lead?" dẫn đầu!":" thắng!"):"Kết thúc"}</h1>${g.type==="ball"?`<h2>${esc(g.ents.t0.n)} ${g.goals[0]} – ${g.goals[1]} ${esc(g.ents.t1.n)}</h2>`:""}
+ <div class="gmtb"><table class="qt"><tr><th>Hạng</th><th>${race&&g.ord.length&&String(g.ord[0])[0]!=="t"?"Tên":"Đội"}</th><th class="n">Số câu đúng</th>${race?"<th>Về đích</th>":""}</tr>${rk.slice(0,12).map((e,i)=>`<tr><td>${medal(i+1)}</td><td><span class="dot" style="background:${e.c}"></span>${esc(e.n)}</td><td class="n"><b>${e.v}</b></td>${race?`<td>${e.fin?"🏁 thứ "+e.fin:"–"}</td>`:""}</tr>`).join("")}</table></div>${extra||""}</div>`}
 (function(){const s=document.createElement("style");s.textContent=`
 .gmo{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:linear-gradient(160deg,#0b1220,#1e1b4b);color:#fff}
 .gmo .gh{display:flex;gap:8px;align-items:center;padding:8px 14px;flex-wrap:wrap;flex:none}.gmo .gh .t{font-size:clamp(16px,2.6vh,24px);font-weight:800}
@@ -3524,7 +3528,7 @@ function gmEndHtml(g,extra){const w=gmWinName(g),race=g.type==="race"||g.type===
 .gmr.run .trk{background:linear-gradient(#0000 calc(50% - 1px),#fff6 calc(50% - 1px) calc(50% + 1px),#0000 calc(50% + 1px)),#b45309}
 .gmr .fin{position:absolute;right:0;top:0;bottom:0;width:14px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/14px 14px;border-radius:0 6px 6px 0}
 .gmr .vh{position:absolute;left:0;top:50%;height:100%;transform:translate(0,-50%);transition:left .9s cubic-bezier(.3,.8,.3,1),transform .9s cubic-bezier(.3,.8,.3,1);display:block}
-.gmr .vh svg{height:100%;width:auto;display:block;overflow:visible}.gmr .sc{width:58px;font-weight:700;font-size:clamp(11px,2.2vh,18px)}
+.gmr .vh svg{height:100%;width:auto;display:block;overflow:visible}.gmr .lane.done .trk{box-shadow:0 0 0 2px #fcd34d inset}.gmr .sc{width:70px;font-weight:700;font-size:clamp(11px,2.2vh,18px)}
 .gmr .lane.pop .vh svg{animation:gmPop .5s}.gmr .lane.win{background:#fde04733}.gmr .lane.win .vh svg{animation:gmPop .6s infinite}
 .gmr.run .rn .lg1{transform-box:fill-box;transform-origin:top center;animation:gmLeg .35s infinite alternate}.gmr.run .rn .lg2{transform-box:fill-box;transform-origin:top center;animation:gmLeg .35s infinite alternate-reverse}
 .gms{display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(96px,14vw,180px),1fr));grid-auto-rows:minmax(160px,1fr);gap:8px;padding:8px;height:100%;overflow:auto;background:linear-gradient(#0c4a6e,#1e3a8a 70%,#14532d)}
@@ -3567,7 +3571,7 @@ function gmEndHtml(g,extra){const w=gmWinName(g),race=g.type==="race"||g.type===
 .gmros{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-top:8px}
 .gmros .rs{display:flex;align-items:center;gap:6px;border:3px solid var(--c);border-radius:12px;padding:4px 6px;background:#0006;min-width:0}.gmros .rs.ok{background:#14532d}.gmros .rs.no{background:#7f1d1d}
 .gmros .rn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:clamp(14px,2.3vh,20px)}
-.gmros button{width:44px;height:38px;padding:0;font-size:22px;font-weight:900;border-radius:10px;border:2px solid #fff6;background:#ffffff1f;color:#fff}.gmros button.y.on{background:#16a34a;border-color:#86efac}.gmros button.x.on{background:#dc2626;border-color:#fca5a5}
+.gmros .rs.dn{background:#78350f}.gmros .rs .fx{font-weight:800;color:#fde68a;white-space:nowrap}.gmtm button[disabled]{opacity:.5}.gmros button{width:44px;height:38px;padding:0;font-size:22px;font-weight:900;border-radius:10px;border:2px solid #fff6;background:#ffffff1f;color:#fff}.gmros button.y.on{background:#16a34a;border-color:#86efac}.gmros button.x.on{background:#dc2626;border-color:#fca5a5}
 .gmo.ros{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.gmo.ros .gh{grid-column:1/-1}.gmo.ros .gsc{margin:0 0 12px 12px}.gmo.ros .gct{max-height:none;overflow:auto;padding:0 12px 12px}
 .gmo.ros .gmq.hf{grid-template-columns:1fr}.gmo.ros .gmq .qq{font-size:clamp(17px,3vh,28px)}.gmo.ros .gmq .ops{grid-template-columns:1fr}.gmo.ros .gmq .op{font-size:clamp(14px,2.3vh,22px)}.gmo.ros .gmfg{max-height:22vh}.gmo.ros .gct .stk{position:sticky;bottom:0;background:#1e1b4b;padding:8px 0 10px;margin-top:6px;z-index:2}
 @media(max-width:900px){.gmo.ros{display:flex}.gmo.ros .gsc{margin:0 12px}.gmo.ros .gct{max-height:46vh;padding:10px 14px 14px}}
@@ -3651,26 +3655,29 @@ let GMB=null;
 function gmbStart(c){if(GMB||GMH)return;const g=gmMake(c),R=c.roster&&c.roster.length?c.roster:null,ind=!!R&&(g.type==="race"||g.type==="shoot");
  if(ind)R.forEach((s,i)=>gmAddEnt(g,"s"+i,s.n,s.c,i));else c.teams.forEach((t,i)=>gmAddEnt(g,"t"+i,t.n,t.c,i));
  if(R&&!ind){g.sz=[0,0];R.forEach(s=>g.sz[s.tm]++);g.sz=g.sz.map(x=>Math.max(1,x))}
- GMB={g,c,R,ind,mk:new Map(),st:R?R.map(()=>({ok:0,no:0})):null,q:[],cur:null,rev:false,sel:new Set(),t0:0,n:0,tick:0,last:-1};window.__gmOpen=1;
- const o=document.createElement("div");o.className="gmo"+(R?" ros":"");o.id="gmo";o.style.zIndex=95;o.innerHTML=`<div class="gh"><span class="t">${GM_GAMES[c.k].e} ${GM_GAMES[c.k].n}</span><span class="grow"></span><span id="gmtm" class="chip" style="background:#fff2;color:#fff;font-size:18px;display:none"></span><button class="sm ghb" data-act="gmmute">${gmMute?"🔇":"🔊"}</button><button class="sm ghr" data-act="gmbend">✕ Đóng</button></div><div class="gsc" id="gmbox"></div><div class="gct" id="gmctl"></div>`;
+ GMB={g,c,R,ind,once:g.type==="race"||g.type==="shoot",mk:new Map(),st:R?R.map(()=>({ok:0,no:0})):null,q:[],cur:null,rev:false,sel:new Set(),t0:0,n:0,tick:0,last:-1};window.__gmOpen=1;
+ const o=document.createElement("div");o.className="gmo"+(R?" ros":"");o.id="gmo";o.style.zIndex=95;o.innerHTML=`<div class="gh"><span class="t">${GM_GAMES[c.k].e} ${GM_GAMES[c.k].n}</span><span class="grow"></span><span id="gmtm" class="chip" style="background:#fff2;color:#fff;font-size:18px;display:none"></span><button class="sm ghb" data-act="gmmute">${gmMute?"🔇":"🔊"}</button><button class="sm ghr" data-act="gmbstop">■ Kết thúc</button><button class="sm ghr" data-act="gmbend">✕ Đóng</button></div><div class="gsc" id="gmbox"></div><div class="gct" id="gmctl"></div>`;
  document.body.appendChild(o);document.body.style.overflow="hidden";g.dom={box:$("gmbox")};gmBuild($("gmbox"),g);gmPaint(g,true);gmbNext();GMB.tick=setInterval(gmbTick,250);document.addEventListener("keydown",gmbKey,true)}
-function gmbNext(){const B=GMB;if(!B)return;if(!B.q.length){let a=gmShuf(B.c.qs.map((_,i)=>i));if(a.length>1&&a[0]===B.last)a.push(a.shift());B.q=a}B.last=B.q.shift();B.cur=B.c.qs[B.last];B.rev=false;B.sel=new Set();B.mk=new Map();B.t0=Date.now();B.n++;gmbCtl()}
+function gmbNext(){const B=GMB;if(!B)return;if(!B.q.length){if(B.once&&B.n>0)return;let a=gmShuf(B.c.qs.map((_,i)=>i));if(a.length>1&&a[0]===B.last)a.push(a.shift());B.q=a}B.last=B.q.shift();B.cur=B.c.qs[B.last];B.rev=false;B.sel=new Set();B.mk=new Map();B.t0=Date.now();B.n++;gmbCtl()}
 function gmbCtl(){const B=GMB;if(!B)return;const q=B.cur,e=$("gmctl");if(!e)return;
  const fg=q.f?gmFigHtml(q.f):"",qh=`<div class="gmq${fg?" hf":""}"><div><div class="qq">Câu ${B.n}: ${esc(q.q)}</div>${q.o.length?`<div class="ops">${q.o.map((x,i)=>`<div class="op${B.rev&&i===q.c?" ok":""}"><b>${gmLet(i)}.</b> ${esc(x)}</div>`).join("")}</div>`:""}${B.rev?`<div class="ans">Đáp án: ${esc(gmAns(q))}${q.e?" · "+esc(q.e):""}</div>`:""}</div>${fg?`<div class="gmfw">${fg}</div>`:""}</div>`;
- if(B.R){e.innerHTML=qh+`<div class="gmrh">Cô bấm <b style="color:#86efac">✓</b> hoặc <b style="color:#fca5a5">✗</b> ở tên em đã trả lời · <b>Space</b> hiện đáp án · <b>Enter</b> chốt${B.c.teams&&B.c.teams.length&&!B.ind?" · Màu viền = đội":""}</div><div class="gmros">${B.R.map((s,i)=>{const m=B.mk.get(i);return`<div class="rs ${m||""}" style="--c:${s.c}"><span class="rn" title="${esc(s.n)}">${esc(s.n)}</span><button class="y${m==="ok"?" on":""}" data-act="gmbr" data-i="${i}" data-v="ok" title="Trả lời đúng">✓</button><button class="x${m==="no"?" on":""}" data-act="gmbr" data-i="${i}" data-v="no" title="Trả lời sai">✗</button></div>`}).join("")}</div>
+ if(B.R){e.innerHTML=qh+`<div class="gmrh">Cô bấm <b style="color:#86efac">✓</b> hoặc <b style="color:#fca5a5">✗</b> ở tên em đã trả lời · <b>Space</b> hiện đáp án · <b>Enter</b> chốt${B.c.teams&&B.c.teams.length&&!B.ind?" · Màu viền = đội":""}</div><div class="gmros">${B.R.map((s,i)=>{const m=B.mk.get(i),en=B.ind&&B.g.ents["s"+i],fi=en&&en.fin;if(fi)return`<div class="rs dn" style="--c:${s.c}"><span class="rn" title="${esc(s.n)}">${esc(s.n)}</span><span class="fx">🏁 hạng ${fi}</span></div>`;return`<div class="rs ${m||""}" style="--c:${s.c}"><span class="rn" title="${esc(s.n)}">${esc(s.n)}</span><button class="y${m==="ok"?" on":""}" data-act="gmbr" data-i="${i}" data-v="ok" title="Trả lời đúng">✓</button><button class="x${m==="no"?" on":""}" data-act="gmbr" data-i="${i}" data-v="no" title="Trả lời sai">✗</button></div>`}).join("")}</div>
  <div class="row stk"><button class="ghb" data-act="gmbshow">👁 Hiện đáp án (Space)</button><button class="go" data-act="gmbok">✔ Chốt và câu tiếp (Enter)</button></div>`;gmbTick();return}
  e.innerHTML=qh+`
- <div class="gmtm">${B.c.teams.map((t,i)=>`<button style="--c:${t.c}" class="${B.sel.has(i)?"on":""}" data-act="gmbt" data-i="${i}">${i+1}. ${esc(t.n)} đúng</button>`).join("")}</div>
+ <div class="gmtm">${B.c.teams.map((t,i)=>{const fi=(B.g.ents["t"+i]||{}).fin;return`<button style="--c:${t.c}" class="${B.sel.has(i)?"on":""}"${fi?" disabled":""} data-act="gmbt" data-i="${i}">${i+1}. ${esc(t.n)} ${fi?"🏁 về đích hạng "+fi:"đúng"}</button>`}).join("")}</div>
  <div class="row" style="margin-top:10px"><button class="ghb" data-act="gmbshow">👁 Hiện đáp án (Space)</button><button class="go" data-act="gmbok">✔ Chốt và câu tiếp (Enter)</button><span class="note" style="color:#cbd5e1">Phím 1–${B.c.teams.length}: chọn đội đúng</span></div>`;gmbTick()}
 function gmbTick(){const B=GMB;if(!B||B.g.over)return;const t=$("gmtm");if(!t)return;const sec=B.c.sec;if(!sec||B.rev){t.style.display="none";return}const rem=Math.max(0,sec-(Date.now()-B.t0)/1000);t.style.display="inline-block";t.textContent="⏱ "+Math.ceil(rem);t.style.color=rem<=5?"#fca5a5":"#fff";if(rem<=0){B.rev=true;gmBeep(300,.4,"square");gmbCtl()}}
 ACT.gmbshow=()=>{if(!GMB||GMB.g.over||GMB.rev)return;GMB.rev=true;gmbCtl()};
-ACT.gmbt=d=>{if(!GMB||GMB.g.over)return;const i=+d.i;GMB.sel.has(i)?GMB.sel.delete(i):GMB.sel.add(i);gmbCtl()};
-ACT.gmbr=d=>{const B=GMB;if(!B||B.g.over||!B.R)return;const i=+d.i;if(B.mk.get(i)===d.v)B.mk.delete(i);else B.mk.set(i,d.v);gmbCtl()};
+ACT.gmbt=d=>{if(!GMB||GMB.g.over)return;const i=+d.i;if((GMB.g.ents["t"+i]||{}).fin)return;GMB.sel.has(i)?GMB.sel.delete(i):GMB.sel.add(i);gmbCtl()};
+ACT.gmbr=d=>{const B=GMB;if(!B||B.g.over||!B.R)return;const i=+d.i;if(B.ind&&(B.g.ents["s"+i]||{}).fin)return;if(B.mk.get(i)===d.v)B.mk.delete(i);else B.mk.set(i,d.v);gmbCtl()};
 ACT.gmbok=()=>{const B=GMB;if(!B||B.g.over)return;const g=B.g;let last=null;
- if(B.R){let any=false;[...B.mk.entries()].forEach(([i,v])=>{if(v==="ok"){any=true;B.st[i].ok++;const ev=gmHit(g,B.ind?"s"+i:"t"+B.R[i].tm);if(ev)last=ev}else B.st[i].no++});if(!any)gmSfx.bad()}
+ if(B.R){let any=false;[...B.mk.entries()].forEach(([i,v])=>{if(B.ind&&(g.ents["s"+i]||{}).fin)return;if(v==="ok"){any=true;B.st[i].ok++;const ev=gmHit(g,B.ind?"s"+i:"t"+B.R[i].tm);if(ev)last=ev}else B.st[i].no++});if(!any)gmSfx.bad()}
  else{if(!B.sel.size)gmSfx.bad();[...B.sel].forEach(i=>{const ev=gmHit(g,"t"+i);if(ev)last=ev})}
- if(last){g.ev=last;gmPaint(g);g.ev=null}if(g.over){gmbFinish();return}gmbNext()};
-function gmbFinish(){const B=GMB;if(!B)return;const ctl=$("gmctl");if(ctl)ctl.innerHTML="";const box=$("gmbox");const rt=B.R?`<h3 style="margin:12px 0 0">Kết quả từng em</h3><div class="gmtb"><table class="qt"><tr><th>Em</th><th class="n">Đúng</th><th class="n">Sai</th></tr>${B.R.map((s,i)=>({s,t:B.st[i]})).sort((a,b)=>b.t.ok-a.t.ok||a.t.no-b.t.no).map(x=>`<tr><td>${esc(x.s.n)}</td><td class="n"><b>${x.t.ok}</b></td><td class="n">${x.t.no}</td></tr>`).join("")}</table></div>`:"";
+ if(last){g.ev=last;gmPaint(g);g.ev=null}
+ if(!g.over&&B.once&&B.n>=B.c.qs.length)gmForceEnd(g);
+ if(g.over){gmbFinish();return}gmbNext()};
+ACT.gmbstop=async()=>{const B=GMB;if(!B||B.g.over)return;if(!(await askYes("Kết thúc game ngay và xem kết quả?")))return;gmForceEnd(B.g);gmPaint(B.g,true);gmbFinish()};
+function gmbFinish(){const B=GMB;if(!B)return;const ctl=$("gmctl");if(ctl)ctl.innerHTML="";const box=$("gmbox");const rt=B.R?`<h3 style="margin:12px 0 0">Kết quả từng em</h3><div class="gmtb"><table class="qt"><tr><th>Em</th><th class="n">Đúng</th><th class="n">Sai</th></tr>${B.R.map((s,i)=>({s,t:B.st[i],f:B.ind?(B.g.ents["s"+i]||{}).fin||0:0})).sort((a,b)=>b.t.ok-a.t.ok||(a.f||1e9)-(b.f||1e9)||a.t.no-b.t.no).map(x=>`<tr><td>${x.f?"🏁 ":""}${esc(x.s.n)}</td><td class="n"><b>${x.t.ok}</b></td><td class="n">${x.t.no}</td></tr>`).join("")}</table></div>`:"";
  if(box)box.insertAdjacentHTML("beforeend",gmEndHtml(B.g,rt+`<div class="row" style="justify-content:center;margin-top:12px"><button class="go" data-act="gmbagain">🔁 Chơi lại</button><button class="sec" style="color:#fff;border-color:#fff8" data-act="gmbend">Đóng</button></div>`))}
 ACT.gmbagain=()=>{const B=GMB;if(!B)return;const c=B.c;gmbClose();gmbStart(c)};
 function gmbKey(e){if(!GMB)return;if(/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||""))return;const k=e.key;let did=true;
@@ -3710,24 +3717,30 @@ ACT.gmhstart=async()=>{const H2=GMH;if(!H2||H2.q.status!=="lobby")return;const q
  Object.values(H2.pl).forEach(p=>{H2.seen[p.id]=0});q.status="run";q.t0=Date.now();q.tm=H2.tm;q.gs=gmhGs();
  try{await DB.update("quizzes/"+q.id,{status:"run",t0:q.t0,tm:q.tm,gs:q.gs})}catch(e){q.status="lobby";alert("Chưa bắt đầu được: "+authErr(e));return}
  gmhRender();gmhPl(Object.values(H2.pl))};
-function gmhGs(){const g=GMH.g;if(!g)return null;const v={},n={};g.ord.forEach(id=>{if(g.type==="race"||g.type==="shoot"||id[0]==="t")v[id]=g.ents[id].v;if((g.type==="race"||g.type==="shoot")&&id[0]!=="t")n[id]=String(g.ents[id].n||"").slice(0,22)});const o={v,gl:g.goals.slice(),w:g.win==null?null:g.win};if(Object.keys(n).length)o.n=n;if(g.type==="tug")o.d=+gmD(g).toFixed(2);else if(g.type==="ball")o.d=+(gmD(g)-g.base).toFixed(2);return o}
+function gmhGs(){const g=GMH.g;if(!g)return null;const v={},n={};g.ord.forEach(id=>{if(g.type==="race"||g.type==="shoot"||id[0]==="t")v[id]=g.ents[id].v;if((g.type==="race"||g.type==="shoot")&&id[0]!=="t")n[id]=String(g.ents[id].n||"").slice(0,22)});const o={v,gl:g.goals.slice(),w:g.win==null?null:g.win},f={};g.ord.forEach(id=>{if(g.ents[id].fin)f[id]=g.ents[id].fin});if(Object.keys(f).length)o.f=f;if(Object.keys(n).length)o.n=n;if(g.type==="tug")o.d=+gmD(g).toFixed(2);else if(g.type==="ball")o.d=+(gmD(g)-g.base).toFixed(2);return o}
 function gmhPl(l){if(!GMH)return;const q=GMH.q;GMH.pl={};l.forEach(x=>{GMH.pl[x.id]=x});
  if(q.status==="lobby"){gmhLobby();return}if(q.status!=="run"||!GMH.g)return;const g=GMH.g,gm=q.game;let hit=false;
  for(const x of l){let eid=x.id;
   if(gm.tn){if(GMH.tm[x.id]==null){let m=0;GMH.sz.forEach((n,i)=>{if(n<GMH.sz[m])m=i});GMH.tm[x.id]=m;GMH.sz[m]++;g.sz=GMH.sz.slice();GMH.dirty=true}eid="t"+GMH.tm[x.id]}
   else{if(!g.ents[x.id])GMH.dirty=true;gmAddEnt(g,x.id,x.name||"?",gmCol(g.ord.length),-1)}
   const d=(x.ok||0)-(GMH.seen[x.id]||0);if(d>0){GMH.seen[x.id]=x.ok;for(let i=0;i<Math.min(d,4)&&!g.over;i++){gmHit(g,eid,x.lt||Date.now());hit=true}}}
- if(hit||GMH.dirty){gmPaint(g);const ov=g.over;g.ev=null;if(ov){gmhEnd();return}gmhCtl();GMH.dirty=true}else gmhCtl()}
-function gmhTick(){if(!GMH)return;const q=GMH.q,now=Date.now();if(q.status==="lobby")gmhLobby();else if(q.status==="run"){gmhCtl();if(GMH.dirty&&now-GMH.pubAt>=1500){GMH.pubAt=now;GMH.dirty=false;q.gs=gmhGs();q.tm=GMH.tm;DB.update("quizzes/"+q.id,{gs:q.gs,tm:q.tm}).catch(()=>{})}}}
-function gmhRows(){const q=GMH.q,gm=q.game;return Object.values(GMH.pl).map(p=>({id:p.id,n:p.name||"?",ok:p.ok||0,k:p.n||0,team:gm.tn&&GMH.tm[p.id]!=null?GMH.tm[p.id]:-1})).sort((a,b)=>b.ok-a.ok||a.k-b.k||a.n.localeCompare(b.n))}
+ if(hit||GMH.dirty){gmPaint(g);g.ev=null}
+ if(g.over||gmhAllDone()){gmForceEnd(g);gmPaint(g,true);gmhEnd();return}
+ if(hit||GMH.dirty){gmhCtl();GMH.dirty=true}else gmhCtl()}
+/* mỗi em xong khi: làm hết bộ câu hỏi, hoặc (đua/bắn) tự về đích; trận kết thúc khi mọi em đang online đều xong */
+function gmhDone(p){const q=GMH.q,gm=q.game,g=GMH.g,t=GM_GAMES[gm.k].t;if((p.n||0)>=q.qs.length)return true;
+ if(t==="race"||t==="shoot"){if(gm.tn){const ti=GMH.tm[p.id];return ti!=null&&!!(g.ents["t"+ti]||{}).fin}return(p.ok||0)>=gm.tg}return false}
+function gmhAllDone(){if(!GMH||!GMH.g||GMH.q.status!=="run")return false;const on=gmhOnline();return on.length>0&&on.every(gmhDone)}
+function gmhTick(){if(!GMH)return;const q=GMH.q,now=Date.now();if(q.status==="lobby")gmhLobby();else if(q.status==="run"){if(gmhAllDone()){gmForceEnd(GMH.g);gmPaint(GMH.g,true);gmhEnd();return}gmhCtl();if(GMH.dirty&&now-GMH.pubAt>=1500){GMH.pubAt=now;GMH.dirty=false;q.gs=gmhGs();q.tm=GMH.tm;DB.update("quizzes/"+q.id,{gs:q.gs,tm:q.tm}).catch(()=>{})}}}
+function gmhRows(){const q=GMH.q,gm=q.game;return Object.values(GMH.pl).map(p=>({id:p.id,n:p.name||"?",ok:p.ok||0,k:p.n||0,team:gm.tn&&GMH.tm[p.id]!=null?GMH.tm[p.id]:-1,fin:!gm.tn&&GMH.g&&GMH.g.ents[p.id]?GMH.g.ents[p.id].fin||0:0})).sort((a,b)=>b.ok-a.ok||(a.fin||1e9)-(b.fin||1e9)||a.k-b.k||a.n.localeCompare(b.n))}
 async function gmhEnd(){if(!GMH||GMH.q.status==="end")return;const q=GMH.q,g=GMH.g,rows=gmhRows();q.status="end";q.ended=Date.now();q.np=rows.length;q.gs=gmhGs();q.tm=GMH.tm;
  q.final=rows.slice(0,100).map(r=>({id:r.id,n:r.n,s:r.ok,k:r.team}));q.win=gmWinName(g);
  try{await DB.update("quizzes/"+q.id,{status:"end",ended:q.ended,np:q.np,gs:q.gs,tm:q.tm,final:q.final,win:q.win})}catch(e){toast("Chưa lưu được kết quả: "+authErr(e))}
  if(GMH.live&&H){H.gq=null;hostPush()}gmhRender()}
 function gmhEndShow(){const box=$("gmbox");if(!box||!GMH||!GMH.g)return;const g=GMH.g,gm=GMH.q.game,rows=gmhRows();gmBuild(box,g);gmPaint(g,true);
- const tbl=`<div class="gmtb"><table class="qt"><tr><th>Hạng</th><th>Học sinh</th>${gm.tn?"<th>Đội</th>":""}<th class="n">Câu đúng</th><th class="n">Đã trả lời</th></tr>${rows.slice(0,40).map((r,i)=>`<tr><td>${medal(i+1)}</td><td>${esc(r.n)}</td>${gm.tn?`<td>${r.team>=0?esc(gm.names[r.team]||GM_TN[r.team]):"–"}</td>`:""}<td class="n"><b>${r.ok}</b></td><td class="n">${r.k}</td></tr>`).join("")||'<tr><td colspan="5">Chưa có học sinh nào tham gia.</td></tr>'}</table></div>`;
+ const tbl=`<div class="gmtb"><table class="qt"><tr><th>Hạng</th><th>Học sinh</th>${gm.tn?"<th>Đội</th>":""}<th class="n">Câu đúng</th><th class="n">Đã trả lời</th></tr>${rows.slice(0,40).map((r,i)=>`<tr><td>${medal(i+1)}</td><td>${r.fin?"🏁 ":""}${esc(r.n)}</td>${gm.tn?`<td>${r.team>=0?esc(gm.names[r.team]||GM_TN[r.team]):"–"}</td>`:""}<td class="n"><b>${r.ok}</b></td><td class="n">${r.k}</td></tr>`).join("")||'<tr><td colspan="5">Chưa có học sinh nào tham gia.</td></tr>'}</table></div>`;
  box.insertAdjacentHTML("beforeend",gmEndHtml(g,`<h3 style="margin:12px 0 0">Kết quả từng em</h3>${tbl}<div class="row" style="justify-content:center;margin-top:10px"><button class="sec" style="color:#fff;border-color:#fff8" data-act="gmhclose">Đóng</button></div>`))}
-ACT.gmhstop=async()=>{if(!GMH||GMH.q.status!=="run")return;if(await askYes("Kết thúc game ngay và xem kết quả?"))gmhEnd()};
+ACT.gmhstop=async()=>{if(!GMH||GMH.q.status!=="run")return;if(await askYes("Kết thúc game ngay và xem kết quả?")){gmForceEnd(GMH.g);if(GMH.g)gmPaint(GMH.g,true);gmhEnd()}};
 ACT.gmhclose=async()=>{const H2=GMH;if(!H2)return;if(H2.q.status==="run"&&!(await askYes("Thoát? Game đang chơi sẽ kết thúc.")))return;if(H2.q.status!=="end"){try{await DB.update("quizzes/"+H2.q.id,{status:"end",ended:Date.now()})}catch(e){}}
  clearInterval(H2.tick);if(H2.unsub)H2.unsub();document.removeEventListener("keydown",gmhKey,true);const o=$("gmo");if(o)o.remove();if(H2.live&&H){H.gq=null;hostPush()}GMH=null;gmOvEnd()};
 /* ---- học sinh / khách ---- */
@@ -3745,7 +3758,9 @@ function gmsOnQuiz(d){if(!GMS)return;if(!d){toast("Cô đã đóng phòng chơi.
  const prev=GMS.q.status;GMS.q=d;if(d.status==="end"){if(GMS.ph!=="end"){GMS.ph="end";gmsRender()}return}
  if(d.status==="run"&&(GMS.ph===""||GMS.ph==="team"))gmsAsk();else gmsBoard()}
 const gmsTeam=()=>{const q=GMS.q;return q.game.tn&&q.tm?q.tm[UID]:null};
-function gmsAsk(){const q=GMS.q;if(q.game.tn&&gmsTeam()==null){GMS.ph="team";gmsRender();return}GMS.ph="q";GMS.t0=Date.now();gmsRender()}
+function gmsFinished(){const S=GMS,q=S.q,gm=q.game,t=GM_GAMES[gm.k].t;if(t!=="race"&&t!=="shoot")return false;if(gm.tn){const ti=gmsTeam(),v=(q.gs&&q.gs.v)||{};return ti!=null&&(v["t"+ti]||0)>=(gm.tg||10)}return(S.doc.ok||0)>=(gm.tg||10)}
+const gmsDone=()=>GMS&&(GMS.doc.n>=GMS.q.qs.length||gmsFinished());
+function gmsAsk(){const q=GMS.q;if(q.game.tn&&gmsTeam()==null){GMS.ph="team";gmsRender();return}if(gmsDone()){GMS.ph="done";gmsRender();return}GMS.ph="q";GMS.t0=Date.now();gmsRender()}
 function gmsStop(){if(!GMS)return;clearInterval(GMS.tick);clearInterval(GMS.hb);if(GMS.unsub)GMS.unsub();const o=$("gms");if(o)o.remove();GMS=null;gmOvEnd()}
 ACT.gmsexit=()=>{if(!GMS)return;const g=ME&&ME.role==="guest";gmsStop();if(g)guestHome()};
 function gmsTick(){const S=GMS;if(!S||S.q.status!=="run")return;if(S.ph==="q"){const sec=S.q.game.sec||20,rem=Math.max(0,sec-(Date.now()-S.t0)/1000),t=$("gmstm"),b=$("gmsbar");if(t){t.textContent=Math.ceil(rem);t.style.color=rem<=5?"#fca5a5":"#fff"}if(b)b.style.width=(rem/sec*100)+"%";if(rem<=0)gmsAnswer(null)}
@@ -3755,10 +3770,10 @@ function gmsAnswer(v){const S=GMS;if(!S||S.ph!=="q"||S.q.status!=="run")return;c
  DB.update(`quizzes/${q.id}/pl/${UID}`,{n:d.n,ms:d.ms,ok:d.ok||0,lt:d.lt||0,hb:d.hb}).catch(e=>toast("Chưa gửi được đáp án: "+authErr(e)));ok?gmBeep(700,.12,"triangle"):gmBeep(200,.2,"sawtooth");gmsRender()}
 ACT.gmpick=d=>gmsAnswer(+d.i);ACT.gmsend=()=>{const i=$("gmsans");if(i&&i.value.trim())gmsAnswer(i.value.trim());else toast("Em nhập đáp án trước nhé.")};
 ACT.gmsnext=()=>{if(GMS&&GMS.ph==="fb")gmsNext()};
-function gmsNext(){const S=GMS;if(!S||S.ph!=="fb")return;S.pos++;S.ph="q";S.t0=Date.now();S.fb=null;gmsRender()}
-function gmsBoard(){const S=GMS;if(!S)return;const e=$("gmsprog");if(e)e.innerHTML=gmsProg()}
+function gmsNext(){const S=GMS;if(!S||S.ph!=="fb")return;S.pos++;if(gmsDone()){S.ph="done";S.fb=null;gmsRender();return}S.ph="q";S.t0=Date.now();S.fb=null;gmsRender()}
+function gmsBoard(){const S=GMS;if(!S)return;if(S.ph==="done"){gmsRender();return}const e=$("gmsprog");if(e)e.innerHTML=gmsProg()}
 function gmsProg(){const S=GMS,q=S.q,gm=q.game,gs=q.gs||{},v=gs.v||{},ti=gmsTeam(),my=S.doc.ok||0,k=gm.k;let vis="",txt="";
- if((k==="car"||k==="run"||k==="jet")&&!gm.tn){const tg=gm.tg||10,em=k==="car"?"🏎️":k==="run"?"🏃":"✈️",nm=gs.n||{},mv=Math.max(my,v[UID]||0),all=Object.keys(v).filter(id=>id!==UID).map(id=>({id,v:v[id]||0,n:nm[id]||"?"})),rank=all.filter(x=>x.v>mv).length+1,tot=all.length+1,pm=Math.min(100,mv/tg*100);
+ if((k==="car"||k==="run"||k==="jet")&&!gm.tn){const tg=gm.tg||10,em=k==="car"?"🏎️":k==="run"?"🏃":"✈️",nm=gs.n||{},mv=Math.min(tg,Math.max(my,v[UID]||0)),all=Object.keys(v).filter(id=>id!==UID).map(id=>({id,v:v[id]||0,n:nm[id]||"?"})),rank=(gs.f&&gs.f[UID])||all.filter(x=>x.v>mv).length+1,tot=all.length+1,pm=Math.min(100,mv/tg*100);
   const top=[...all,{id:UID,v:mv,n:"Em"}].sort((a,b)=>b.v-a.v||(a.id===UID?-1:1)).slice(0,3);
   vis=`<div class="gmmini"><div class="tk">${all.map((x,i)=>{const p=Math.min(100,x.v/tg*100);return`<i class="dt" style="left:${p}%;transform:translate(-${p}%,-50%);background:${gmCol(i+1)}" title="${esc(x.n)}: ${x.v}"></i>`}).join("")}<b class="me" style="left:${pm}%;transform:translate(-${pm}%,-50%)">${em}</b><u class="fl"></u></div><div class="mr">Em đang xếp hạng <b>${rank}/${tot}</b> · <b>${mv}/${tg}</b> câu đúng</div><div class="mt">${top.map((x,i)=>`${["🥇","🥈","🥉"][i]} ${x.id===UID?"<b>Em</b>":esc(x.n)} ${x.v}`).join(" · ")}</div></div>`;return vis}
  if(k==="car"||k==="run"||k==="jet"){const tg=gm.tg||10,ids=[...Array(gm.tn).keys()],em=k==="car"?"🏎️":k==="run"?"🏃":"✈️";
@@ -3770,6 +3785,7 @@ function gmsRender(){const S=GMS,o=$("gms");if(!o||!S)return;const q=S.q,gm=q.ga
  if(S.ph==="end"||q.status==="end"){const fin=q.final||[],idx=fin.findIndex(f=>f.id===UID);o.innerHTML=top+`<div class="gq" style="text-align:center"><div style="font-size:64px">🏁</div><h1 style="margin:0">${q.win?esc(q.win)+" thắng!":"Kết thúc!"}</h1><h2>${idx>=0?`Em xếp hạng ${medal(idx+1)}/${fin.length} · ${S.doc.ok||0} câu đúng`:`Em trả lời đúng ${S.doc.ok||0} câu`}</h2><div style="width:min(520px,100%);margin:0 auto">${lbHtml(fin.slice(0,10).map((f,i)=>({id:f.id,name:f.n+(f.k>=0&&gm.names[f.k]?" ("+gm.names[f.k]+")":""),score:f.s,rank:i+1})),UID)}</div><div class="row" style="justify-content:center;margin:16px 0"><button data-act="gmsexit">Thoát</button></div></div>`;return}
  if(S.ph===""||q.status==="lobby"){o.innerHTML=top+`<div class="gq" style="text-align:center;margin-top:8vh"><div style="font-size:64px">${GM_GAMES[gm.k].e}</div><h1>Em đã vào phòng!</h1><p>Chờ cô bấm bắt đầu nhé…</p><p class="note" style="color:#cbd5e1">Tên của em: <b>${esc(ME.name)}</b></p></div>`;return}
  if(S.ph==="team"){o.innerHTML=top+`<div class="gq" style="text-align:center;margin-top:8vh"><div style="font-size:56px">👥</div><h2>Đang chia đội cho em…</h2></div>`;return}
+ if(S.ph==="done"){const fin=gmsFinished(),f=((q.gs&&q.gs.f)||{})[gm.tn&&ti!=null?"t"+ti:UID];o.innerHTML=top+`<div class="gq" style="text-align:center"><div id="gmsprog" style="margin:4px 0 12px">${gmsProg()}</div><div style="font-size:64px">${fin?"🏁":"✅"}</div><h2 style="margin:6px 0">${fin?(gm.tn?"Đội em đã về đích":"Em đã về đích")+(f?" · hạng "+medal(f):"")+"!":"Em đã làm hết bộ câu hỏi!"}</h2><p style="font-size:1.1em">Em trả lời đúng <b>${S.doc.ok||0}</b>/${q.qs.length} câu.</p><p class="note" style="color:#cbd5e1">Em đợi các bạn khác hoàn thành hoặc cô kết thúc game nhé…</p></div>`;return}
  const cur=S.ph==="fb"?S.fb.cur:q.qs[S.ord[S.pos%S.ord.length]];
  if(S.ph==="fb"){const f=S.fb;o.innerHTML=top+`<div class="gq"><div id="gmsprog" style="margin:4px 0 8px">${gmsProg()}</div><div class="qq">${esc(cur.q)}</div>${cur.f?gmFigHtml(cur.f):""}<div class="fb ${f.ok?"ok":"no"}">${f.ok?"✓ Đúng rồi!":f.timeout?"⏰ Hết giờ rồi":"✗ Chưa đúng"}${f.ok?"":`<div style="font-size:.75em;margin-top:6px">Đáp án đúng: ${esc(gmAns(cur))}${cur.e?`<br>${esc(cur.e)}`:""}</div>`}</div><div class="row" style="justify-content:center;margin-top:10px"><button data-act="gmsnext">Tiếp ▶</button></div></div>`;return}
  o.innerHTML=top+`<div class="gq"><div id="gmsprog" style="margin:4px 0 8px">${gmsProg()}</div><div class="row" style="flex-wrap:nowrap;align-items:center"><div style="flex:1;height:8px;background:#fff3;border-radius:4px;overflow:hidden"><i id="gmsbar" style="display:block;height:100%;width:100%;background:#fcd34d"></i></div><b id="gmstm" style="font-size:24px;min-width:34px;text-align:right">${gm.sec||20}</b></div><div class="qq" style="margin-top:8px">${esc(cur.q)}</div>${cur.f?gmFigHtml(cur.f):""}
