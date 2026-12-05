@@ -1619,12 +1619,18 @@ function shapePoly(s){const[a,b,c,d]=s.p,x=Math.min(a,c),y=Math.min(b,d),X=Math.
  return[x,y,X,y,X,Y,x,Y,x,y]}
 function textBox(s){const fs=s.fs||44,L=String(s.tx||"").split("\n");return[s.p[0],s.p[1],s.p[0]+Math.max(1,...L.map(l=>l.length))*fs*.6+8,s.p[1]+L.length*fs*1.25]}
 function textEl(s){const fs=NUM(s.fs,12,200,44),L=String(s.tx||"").split("\n"),x=s.p[0],y=s.p[1];return`<text x="${x}" y="${f1(y+fs*.93)}" font-size="${fs}" fill="${s.c}" font-family="Arial,sans-serif" font-weight="600" style="white-space:pre">${L.map((l,i)=>`<tspan x="${x}" dy="${i?f1(fs*1.25):0}">${esc(l)||" "}</tspan>`).join("")}</text>`}
-const sPathEl=s=>s.k==="text"?textEl(s):s.k==="shape"?shapeEl(s):`<path d="${strokePath(s.p)}" fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linecap="round" stroke-linejoin="round"${s.k==="hl"?' stroke-opacity=".35"':""}/>`;
+const INKPC=new WeakMap();
+const sPathEl=s=>{if(s.k==="text")return textEl(s);if(s.k==="shape")return shapeEl(s);const m=INKPC.get(s);if(m&&m.p===s.p&&m.n===s.p.length&&m.c===s.c&&m.w===s.w&&m.k===s.k)return m.h;
+ const h=`<path d="${strokePath(s.p)}" fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linecap="round" stroke-linejoin="round"${s.k==="hl"?' stroke-opacity=".35"':""}/>`;INKPC.set(s,{p:s.p,n:s.p.length,c:s.c,w:s.w,k:s.k,h});return h};
 function inkSvg(slide,docs){const L=inkList(slide,docs);return L.filter(x=>x.s.t==="grid").concat(L.filter(x=>x.s.t!=="grid")).map(x=>sPathEl(x.s)).join("")}
 const bbox=l=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;l.forEach(s=>{for(let i=0;i<s.p.length;i+=2){a=Math.min(a,s.p[i]);c=Math.max(c,s.p[i]);b=Math.min(b,s.p[i+1]);d=Math.max(d,s.p[i+1])}const r=s.w/2;a-=r;b-=r;c+=r;d+=r});return[a,b,c,d]};
 const HND=R=>{const[a,b,c,d]=R,mx=(a+c)/2,my=(b+d)/2;return[[a,b],[mx,b],[c,b],[c,my],[c,d],[mx,d],[a,d],[a,my]]};
 const selStrokes=()=>inkList(inkSlide()).filter(x=>INKS.sel.has(x.k+"|"+x.s.id));
-function inkRender(){const e=$("ink");if(!e)return;let h=inkSvg(inkSlide());if(INKS.cur)h+=sPathEl(INKS.cur.t==="square"?{...INKS.cur,t:"rect"}:INKS.cur);
+const inkCur=()=>INKS.cur?sPathEl(INKS.cur.t==="square"?{...INKS.cur,t:"rect"}:INKS.cur):"";
+let inkRaf=0;
+/* đang viết: chỉ vẽ lại nét hiện tại (1 phần tử), không dựng lại cả slide mỗi lần bút nhích */
+function inkLive(){if(inkRaf)return;inkRaf=requestAnimationFrame(()=>{inkRaf=0;const g=$("inkC");if(!g||!INKS.cur)return;g.innerHTML=inkCur()})}
+function inkRender(){const e=$("ink");if(!e)return;let h='<g id="inkS">'+inkSvg(inkSlide())+'</g><g id="inkC">'+inkCur()+'</g>';
  const sl=selStrokes();if(sl.length){const[a,b,c,d]=bbox(sl.map(x=>x.s));h+=`<rect x="${a-6}" y="${b-6}" width="${c-a+12}" height="${d-b+12}" fill="#2563eb10" stroke="#2563eb" stroke-width="3" stroke-dasharray="12 8"/>`;if(H&&INKS.tool==="select")h+=HND([a-6,b-6,c+6,d+6]).map(q=>`<rect x="${q[0]-11}" y="${q[1]-11}" width="22" height="22" rx="4" fill="#fff" stroke="#2563eb" stroke-width="3"/>`).join("")}
  if(INKS.marq){const m=INKS.marq;h+=`<rect x="${Math.min(m[0],m[2])}" y="${Math.min(m[1],m[3])}" width="${Math.abs(m[2]-m[0])}" height="${Math.abs(m[3]-m[1])}" fill="#2563eb18" stroke="#2563eb" stroke-width="2" stroke-dasharray="8 6"/>`}
  e.innerHTML=h;const role=H?"host":(P&&P.live&&P.canDraw?"stu":(P&&!P.live&&INKS.hwOpen?"hw":""));e.classList.toggle("on",!!role);e.classList.toggle("txt",role==="hw"&&INKS.tool==="text");e.classList.toggle("nv",role==="host"&&INKS.tool==="none")}
@@ -1669,7 +1675,7 @@ document.addEventListener("pointerdown",e=>{const svg=e.target.closest&&e.target
  inkRender()});
 document.addEventListener("pointermove",e=>{if(!INKS.cur&&!INKS.er&&!INKS.drag&&!INKS.marq&&!INKS.rs)return;const svg=$("ink");if(!svg)return;const p=ptXY(e,svg);
  if(INKS.cur){const c=INKS.cur,q=c.p;if(c.k==="shape"&&c.t==="grid"){const cs=INKS.gs,dx=p[0]-q[0],dy=p[1]-q[1];c.gc=Math.max(1,Math.min(80,Math.round(Math.abs(dx)/cs)));c.gr=Math.max(1,Math.min(45,Math.round(Math.abs(dy)/cs)));q[2]=q[0]+(dx>=0?1:-1)*c.gc*cs;q[3]=q[1]+(dy>=0?1:-1)*c.gr*cs}
-  else if(c.k==="shape"){q[2]=p[0];q[3]=p[1];if(c.t==="square"||c.t==="cube"||c.t==="sph"||c.t==="circle"&&e.shiftKey){const m=Math.max(Math.abs(q[2]-q[0]),Math.abs(q[3]-q[1]));q[2]=q[0]+(q[2]>=q[0]?m:-m);q[3]=q[1]+(q[3]>=q[1]?m:-m)}}else if(Math.hypot(p[0]-q[q.length-2],p[1]-q[q.length-1])>=2)q.push(p[0],p[1])}
+  else if(c.k==="shape"){q[2]=p[0];q[3]=p[1];if(c.t==="square"||c.t==="cube"||c.t==="sph"||c.t==="circle"&&e.shiftKey){const m=Math.max(Math.abs(q[2]-q[0]),Math.abs(q[3]-q[1]));q[2]=q[0]+(q[2]>=q[0]?m:-m);q[3]=q[1]+(q[3]>=q[1]?m:-m)}}else{const ev=(c.k==="pen"||c.k==="hl")&&e.getCoalescedEvents?e.getCoalescedEvents():null,r=svg.getBoundingClientRect();for(const x of(ev&&ev.length?ev:[e])){const px=Math.round((x.clientX-r.left)/r.width*1600),py=Math.round((x.clientY-r.top)/r.height*900);if(Math.hypot(px-q[q.length-2],py-q[q.length-1])>=2)q.push(px,py)}}}
  else if(INKS.er)eraseAt(p);
  else if(INKS.rs){const r=INKS.rs,hi=r.h,hp=r.hp[hi],op=r.op,ax=op[0],ay=op[1];let sx=1,sy=1;if(Math.abs(p[0]-r.x0)+Math.abs(p[1]-r.y0)>3)r.moved=true;
   if(![1,5].includes(hi)){const den=hp[0]-ax;sx=Math.max(.05,(p[0]-ax)/den)}if(![3,7].includes(hi)){const den=hp[1]-ay;sy=Math.max(.05,(p[1]-ay)/den)}
@@ -1677,7 +1683,7 @@ document.addEventListener("pointermove",e=>{if(!INKS.cur&&!INKS.er&&!INKS.drag&&
   r.orig.forEach(o=>{o.s.p=o.p.map((v,i)=>f1(i%2?ay+(v-ay)*sy:ax+(v-ax)*sx))})}
  else if(INKS.drag){const dx=p[0]-INKS.drag.x0,dy=p[1]-INKS.drag.y0;if(Math.abs(dx)+Math.abs(dy)>3)INKS.drag.moved=true;INKS.drag.orig.forEach(o=>{o.s.p=o.p.map((v,i)=>v+(i%2?dy:dx))})}
  else if(INKS.marq){INKS.marq[2]=p[0];INKS.marq[3]=p[1]}
- inkRender()});
+ if(INKS.cur&&!INKS.er&&!INKS.drag&&!INKS.marq&&!INKS.rs&&$("inkC"))inkLive();else inkRender()});
 function inkUp(){const me=inkMe();
  if(INKS.cur){const s=INKS.cur;INKS.cur=null;if(s.k==="shape"){if(s.t==="square"){s.t="rect";const m=Math.max(Math.abs(s.p[2]-s.p[0]),Math.abs(s.p[3]-s.p[1]));s.p[2]=s.p[0]+(s.p[2]>=s.p[0]?m:-m);s.p[3]=s.p[1]+(s.p[3]>=s.p[1]?m:-m)}if(Math.hypot(s.p[2]-s.p[0],s.p[3]-s.p[1])<8){inkRender();return}}else s.p=simplify(s.p);const aid=inkAid();if(me&&aid){inkPush();const[k,d]=inkDoc(me);if(JSON.stringify(d.strokes).length>850000){toast("Slide này nhiều nét quá, cô xóa bớt nhé.");INKS.undo.pop()}else{d.strokes.push(s);inkSave(k)}}}
  if(INKS.er){INKS.er=false}
@@ -2640,7 +2646,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1796463929";
+const BUILD="1796466277";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
