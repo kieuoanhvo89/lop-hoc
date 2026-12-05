@@ -62,11 +62,12 @@ canvas.paint{cursor:crosshair}
    <h3>🎨 Tô ô vuông trên các mặt</h3>
    <div class="pal" id="pal"></div>
    <p class="note" style="margin:6px 0 0">Chọn một màu rồi bấm hoặc kéo trên các ô. Chọn 🖐 để xoay khối. <button class="btn sm" id="clr">Xóa hết màu</button></p>
-   <div id="netBox"><h3>🗺️ Khai triển lập phương</h3>
-    <div class="tg"><button class="btn sm" id="netOn">Mở khai triển</button><button class="btn sm" id="netPlay" style="display:none">▶ Gấp / Mở</button></div>
-    <div id="nets" style="display:none"></div>
-    <div class="sl" id="foldSl" style="display:none"><label>Gấp ⇄ Mở</label><input type="range" id="fold" min="0" max="100" value="100"></div>
-   </div>
+  </div>
+  <div id="netBox"><h3 id="netH">🗺️ Khai triển lập phương</h3>
+   <div class="tg"><button class="btn sm" id="netOn">Mở khai triển</button><button class="btn sm" id="netPlay" style="display:none">▶ Gấp / Mở</button></div>
+   <div id="nets" style="display:none"></div>
+   <div class="sl" id="foldSl" style="display:none"><label>Gấp ⇄ Mở</label><input type="range" id="fold" min="0" max="100" value="100"></div>
+   <p class="note" id="netNote" style="margin:6px 0 0;display:none"></p>
   </div>
   <h3>Thông tin</h3><div class="info" id="info"></div>
   <p class="note" id="foot"></p>
@@ -152,7 +153,7 @@ function build(){
  return m}
 function pq(a){return a===0?[2,1]:a===1?[0,2]:[0,1]}
 let M=build();
-function rebuild(){M=build();dirty=true;panelInfo()}
+function rebuild(){M=build();dirty=true;panelInfo();if(typeof S.net==='number'&&S.net>=0&&S.shape!=='cube'&&M.kind!=='sph'&&typeof buildNets==='function'){const L=gnGet();if(!L.length){S.net=-1}else S.net=Math.min(S.net,L.length-1);buildNets();setNetUI()}}
 // ---------- tô màu
 function cget(a,s,i,j){const t=PT[a+','+s];return t&&t[i]?t[i][j]||0:0}
 function cset(a,s,i,j,v){const t=PT[a+','+s];if(t&&t[i]&&j>=0&&j<t[i].length&&t[i][j]!==v){t[i][j]=v;dirty=true}}
@@ -186,6 +187,58 @@ function netData(i,n){const k=i+'/'+n;if(NETCACHE[k])return NETCACHE[k];const ce
  let C=[0,0,0];faces.forEach(f=>{C=add(C,tf(f,[(f.c+.5)*n,0,(f.r+.5)*n],1))});C=mul(C,1/6);
  faces.forEach(f=>{f.map=[];for(let i=0;i<n;i++){f.map.push([]);for(let j=0;j<n;j++){const P=sub(tf(f,[f.c*n+i+.5,0,f.r*n+j+.5],1),C);let a=0;for(let t=1;t<3;t++)if(Math.abs(P[t])>Math.abs(P[a]))a=t;const s=P[a]>0?1:-1,[p,qq]=pq(a);f.map[i].push({a,s,i:Math.max(0,Math.min(n-1,Math.floor(P[p]+n/2))),j:Math.max(0,Math.min(n-1,Math.floor(P[qq]+n/2)))})}}});
  return NETCACHE[k]={faces,tf,C,n}}
+// ---------- khai triển cho các khối còn lại: tìm lưới bằng cây bao trùm các mặt, gấp quanh các cạnh
+const rot3=(pt,p0,d,th)=>{const v=sub(pt,p0),c=Math.cos(th),s=Math.sin(th);return add(p0,add(add(mul(v,c),mul(cross(d,v),s)),mul(d,dot(d,v)*(1-c))))};
+const m2=(P)=>{let x=0,y=0;P.forEach(p=>{x+=p[0];y+=p[1]});return[x/P.length,y/P.length]};
+function gnAdj(){const A=M.F.map(()=>[]);M.E.forEach(e=>{if(e.f.length===2){A[e.f[0]].push({to:e.f[1],a:e.a,b:e.b});A[e.f[1]].push({to:e.f[0],a:e.a,b:e.b})}});return A}
+function gnRoot(){const F=M.F;let best=0,bv=1e9;F.forEach((f,i)=>{const v=f.N[1]+(f.cap&&f.N[1]<0?-1:0);if(v<bv-1e-9){bv=v;best=i}});return best}
+function gnLayout(tree,root){const V=M.V,F=M.F,pts=new Array(F.length),fr=F[root],N=fr.N;
+ let c3=[0,0,0];fr.idx.forEach(i=>c3=add(c3,V[i]));c3=mul(c3,1/fr.idx.length);
+ let e1=sub([1,0,0],mul(N,N[0]));if(len(e1)<.3)e1=sub([0,0,1],mul(N,N[2]));e1=unit(e1);const e3=cross(e1,N);
+ pts[root]=fr.idx.map(i=>{const r=sub(V[i],c3);return[dot(r,e1),dot(r,e3)]});
+ {const a=pts[root][0],b=pts[root][1],th=-Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(th),sn=Math.sin(th);pts[root]=pts[root].map(q=>[q[0]*c-q[1]*sn,q[0]*sn+q[1]*c])}
+ for(const e of tree){const f=F[e.c],pf=F[e.p],pp=pts[e.p],A2=pp[pf.idx.indexOf(e.a)],B2=pp[pf.idx.indexOf(e.b)],L=Math.hypot(B2[0]-A2[0],B2[1]-A2[1]),u2=[(B2[0]-A2[0])/L,(B2[1]-A2[1])/L];let n2=[-u2[1],u2[0]];const pc=m2(pp);if((pc[0]-A2[0])*n2[0]+(pc[1]-A2[1])*n2[1]>0)n2=[-n2[0],-n2[1]];
+  const A3=V[e.a],ed=unit(sub(V[e.b],A3));
+  pts[e.c]=f.idx.map(i=>{const r=sub(V[i],A3),t=dot(r,ed),h=len(sub(r,mul(ed,t)));return[A2[0]+u2[0]*t+n2[0]*h,A2[1]+u2[1]*t+n2[1]*h]})}
+ return pts}
+function gnOverlap(P,Q){const eps=1e-4;for(const S of[P,Q])for(let i=0;i<S.length;i++){const a=S[i],b=S[(i+1)%S.length],nx=b[1]-a[1],ny=a[0]-b[0],l=Math.hypot(nx,ny)||1;let p0=1e9,p1=-1e9,q0=1e9,q1=-1e9;
+  for(const v of P){const d=(v[0]*nx+v[1]*ny)/l;if(d<p0)p0=d;if(d>p1)p1=d}for(const v of Q){const d=(v[0]*nx+v[1]*ny)/l;if(d<q0)q0=d;if(d>q1)q1=d}
+  if(p1<=q0+eps||q1<=p0+eps)return false}return true}
+function gnValid(pts){const n=pts.length,bb=pts.map(P=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;P.forEach(p=>{a=Math.min(a,p[0]);c=Math.max(c,p[0]);b=Math.min(b,p[1]);d=Math.max(d,p[1])});return[a,b,c,d]});
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const A=bb[i],B=bb[j];if(A[2]<=B[0]+1e-4||B[2]<=A[0]+1e-4||A[3]<=B[1]+1e-4||B[3]<=A[1]+1e-4)continue;if(gnOverlap(pts[i],pts[j]))return false}return true}
+function gnRand(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function gnSmoothTree(){const F=M.F,N=F.filter(f=>f.side).length,root=Math.floor(N/2),tree=[],adj=gnAdj();
+ const share=(p,c)=>adj[p].find(x=>x.to===c);
+ for(let i=root+1;i<N;i++){const e=share(i-1,i);tree.push({p:i-1,c:i,a:e.a,b:e.b})}
+ for(let i=root-1;i>=0;i--){const e=share(i+1,i);tree.push({p:i+1,c:i,a:e.a,b:e.b})}
+ F.forEach((f,i)=>{if(f.cap){const e=share(root,i);if(e)tree.push({p:root,c:i,a:e.a,b:e.b})}});
+ return{root,tree}}
+function gnData(tree,pts,root){const F=M.F,faces=F.map((f,i)=>({fi:i,pts:pts[i],chain:[],hinge:new Set()}));
+ tree.forEach(e=>{const P=faces[e.p],C=faces[e.c],pf=F[e.p],A2=pts[e.p][pf.idx.indexOf(e.a)],B2=pts[e.p][pf.idx.indexOf(e.b)],p0=[A2[0],0,A2[1]],dd=unit([B2[0]-A2[0],0,B2[1]-A2[1]]),cc=m2(pts[e.c]),cp=[cc[0],0,cc[1]];
+  const eps=Math.acos(Math.max(-1,Math.min(1,dot(F[e.p].N,F[e.c].N)))),sign=rot3(cp,p0,dd,.3)[1]<0?1:-1;C.chain=P.chain.concat([{p0,d:dd,sign,eps}]);const k=e.a+'-'+e.b;P.hinge.add(k);C.hinge.add(k)});
+ let lo=[1e9,1e9],hi=[-1e9,-1e9];pts.forEach(P=>P.forEach(p=>{lo=[Math.min(lo[0],p[0]),Math.min(lo[1],p[1])];hi=[Math.max(hi[0],p[0]),Math.max(hi[1],p[1])]}));
+ return{faces,root,tree,lo,hi}}
+function gnMake(){const F=M.F,out=[];
+ if(M.kind==='sph'||!F.length)return out;
+ const tryTree=(tree,root)=>{if(tree.length!==F.length-1)return false;const pts=gnLayout(tree,root);if(!gnValid(pts))return false;
+  const cs=pts.map(m2),ds=[];for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++)ds.push(Math.round(Math.hypot(cs[i][0]-cs[j][0],cs[i][1]-cs[j][1])*20));ds.sort((a,b)=>a-b);const sig=ds.join(',');
+  if(out.some(o=>o.sig===sig))return false;const D=gnData(tree,pts,root);D.sig=sig;out.push(D);return true};
+ if(M.kind==='smooth'){const t=gnSmoothTree();tryTree(t.tree,t.root);return out}
+ const adj=gnAdj(),root=gnRoot(),MAX=12;
+ const bfs=()=>{const seen=new Set([root]),q=[root],tree=[];while(q.length){const a=q.shift();adj[a].forEach(x=>{if(!seen.has(x.to)){seen.add(x.to);q.push(x.to);tree.push({p:a,c:x.to,a:x.a,b:x.b})}})}return tree};
+ const dfs=()=>{const seen=new Set([root]),tree=[];const go=a=>adj[a].forEach(x=>{if(!seen.has(x.to)){seen.add(x.to);tree.push({p:a,c:x.to,a:x.a,b:x.b});go(x.to)}});go(root);return tree};
+ tryTree(bfs(),root);tryTree(dfs(),root);
+ const rnd=gnRand(F.length*131+7);
+ for(let it=0;it<1800&&out.length<MAX;it++){const seen=new Set([root]),fr=[],tree=[],lastBias=rnd()*.9;
+  const push=a=>adj[a].forEach(x=>{if(!seen.has(x.to))fr.push({p:a,c:x.to,a:x.a,b:x.b})});push(root);
+  while(fr.length){const k=rnd()<lastBias?fr.length-1:Math.floor(rnd()*fr.length),e=fr.splice(k,1)[0];if(seen.has(e.c))continue;seen.add(e.c);tree.push(e);push(e.c)}
+  tryTree(tree,root)}
+ return out}
+let GN=null,GNK='';
+function gnKey(){return[S.shape,S.ns,S.R,S.h,S.r2,S.r,S.a,S.b,S.c].join('|')}
+function gnGet(){const k=gnKey();if(!GN||GNK!==k){GN=gnMake();GNK=k}return GN}
+const gnTf=(f,p,t)=>{let q=p;for(let k=f.chain.length-1;k>=0;k--){const h=f.chain[k];q=rot3(q,h.p0,h.d,h.sign*t*h.eps)}return q};
+function gnPos(D,t){return D.faces.map(f=>{const c=m2(f.pts);return{f,P:f.pts.map(p=>gnTf(f,[p[0],0,p[1]],t)),o:gnTf(f,[c[0],0,c[1]],t),o2:gnTf(f,[c[0],1,c[1]],t)}})}
 // ---------- vẽ
 const L0=unit([-.45,.75,.5]);
 let HIT=[],OX=0,OY=0,K=50,CEN=[0,0,0];
@@ -263,16 +316,37 @@ function drawNet(){
   if(o.front){const O=[p00[0],p00[1]],U=[p10[0]-p00[0],p10[1]-p00[1]],V=[p01[0]-p00[0],p01[1]-p00[1]];
    gridFace(O,U,V,n,n,(i,j)=>{const m=o.f.map[i][j];return cget(m.a,m.s,m.i,m.j)},o.sh,{});HIT.push({O,U,V,nu:n,nv:n,net:o.f})}
   else poly([p00,p10,p11,p01],'#cbd5e1','#0f172a',2)})}
+
+function drawNetG(D,pos){
+ const sm=M.kind==='smooth',box=M.kind==='box',base=BASE[S.shape]||'#dbeafe';
+ const fs=pos.map(o=>{const P=o.P.map(w=>{const q=R3(sub(w,CEN));return[OX+q[0]*K,OY-q[1]*K,q[2]]}),nn=R3(sub(o.o2,o.o));return{o,P,z:P.reduce((s,p)=>s+p[2],0)/P.length,front:nn[2]>1e-6,sh:lam(nn)}});
+ const scr=w=>{const q=R3(sub(w,CEN));return[OX+q[0]*K,OY-q[1]*K]};
+ fs.sort((a,b)=>a.z-b.z);
+ fs.forEach(x=>{const f=x.o.f,F=M.F[f.fi];
+  if(!x.front){poly(x.P,'#cbd5e1',sm?'#cbd5e1':'#0f172a',sm?.8:2);return}
+  if(box&&S.grid){const a=F.ax,s=F.sd,[p,q]=pq(a),d=M.dims,nu=d[p],nv=d[q],V=M.V,O3=V[F.idx[0]],E1=sub(V[F.idx[1]],O3),E2=sub(V[F.idx[3]],O3),O2=f.pts[0],F1=[f.pts[1][0]-O2[0],f.pts[1][1]-O2[1]],F2=[f.pts[3][0]-O2[0],f.pts[3][1]-O2[1]];
+   const flat=(u,v)=>{const w=[0,0,0];w[a]=s*d[a]/2;w[p]=-d[p]/2+u*d[p];w[q]=-d[q]/2+v*d[q];const r=sub(w,O3),al=dot(r,E1)/dot(E1,E1),be=dot(r,E2)/dot(E2,E2);return scr(gnTf(f,[O2[0]+al*F1[0]+be*F2[0],0,O2[1]+al*F1[1]+be*F2[1]],S.fold))};
+   const O=flat(0,0),U=sub2(flat(1,0),O),Vv=sub2(flat(0,1),O);gridFace(O,U,Vv,nu,nv,(i,j)=>cget(a,s,i,j),x.sh,{});HIT.push({O,U,V:Vv,nu,nv,a,s})}
+  else{const c=shade(base,x.sh);poly(x.P,c,sm?c:'#0f172a',sm?.8:2.2)}});
+ g.lineJoin='round';g.lineCap='round';
+ fs.forEach(x=>{const f=x.o.f,F=M.F[f.fi],L=F.idx.length;for(let k=0;k<L;k++){const a=F.idx[k],b=F.idx[(k+1)%L],key=a<b?a+'-'+b:b+'-'+a,hinge=f.hinge.has(key);
+  if(hinge&&sm)continue;if(!x.front&&!hinge)continue;g.beginPath();g.moveTo(x.P[k][0],x.P[k][1]);g.lineTo(x.P[(k+1)%L][0],x.P[(k+1)%L][1]);
+  if(hinge){g.setLineDash([5,4]);g.strokeStyle='rgba(15,23,42,.55)';g.lineWidth=1.3}else{g.setLineDash([]);g.strokeStyle='#0f172a';g.lineWidth=2.6}g.stroke()}});
+ g.setLineDash([])}
 function draw(){
  camSet();HIT=[];g.clearRect(0,0,VW,VH);
  // giữa khối và tỉ lệ
  let Rm=M.Rm;CEN=[0,0,0];
- if(S.net>=0&&M.kind==='box'&&S.n){const D=netData(S.net,S.n);const all=[];D.faces.forEach(f=>[[0,0],[1,0],[0,1],[1,1]].forEach(([u,v])=>all.push(D.tf(f,[(f.c+u)*S.n,0,(f.r+v)*S.n],S.fold))));
+ if(S.net>=0&&S.shape==='cube'&&S.n){const D=netData(S.net,S.n);const all=[];D.faces.forEach(f=>[[0,0],[1,0],[0,1],[1,1]].forEach(([u,v])=>all.push(D.tf(f,[(f.c+u)*S.n,0,(f.r+v)*S.n],S.fold))));
   const lo=[0,1,2].map(i=>Math.min(...all.map(p=>p[i]))),hi=[0,1,2].map(i=>Math.max(...all.map(p=>p[i])));CEN=[0,1,2].map(i=>(lo[i]+hi[i])/2);
   Rm=S.n*(1.8+1.15*(1-S.fold))}
+ let GD=null,GP=null;
+ if(S.net>=0&&S.shape!=='cube'&&M.kind!=='sph'){const L=gnGet();GD=L[Math.min(S.net,L.length-1)];if(GD){GP=gnPos(GD,S.fold);const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];GP.forEach(o=>o.P.forEach(p=>{for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}}));CEN=[0,1,2].map(i=>(lo[i]+hi[i])/2);
+   Rm=Math.max(M.Rm,.5*Math.hypot(GD.hi[0]-GD.lo[0],GD.hi[1]-GD.lo[1])*1.12)}}
  K=Math.min(VW,VH*1.05)*.38/Rm*S.zoom;if(VW<520)K*=1.12;OX=VW/2;OY=VH/2-(VW<520?10:0);
  g.save();
- if(S.net>=0&&M.kind==='box')drawNet();
+ if(GD)drawNetG(GD,GP);
+ else if(S.net>=0&&S.shape==='cube')drawNet();
  else if(M.kind==='box')drawBox();else if(M.kind==='sph')drawSph();else drawPoly();
  g.restore()}
 // ---------- thông tin
@@ -294,7 +368,7 @@ function panelInfo(){
    `</table><div class="note" style="margin-top:6px">Cắt thành các khối nhỏ rồi sơn mặt ngoài, số khối có:</div><table>`+
    row('3 mặt sơn',cnt[3])+row('2 mặt sơn',cnt[2])+row('1 mặt sơn',cnt[1])+row('0 mặt sơn (ở trong)',cnt[0])+(cnt[4]+cnt[5]+cnt[6]?row('4 mặt sơn trở lên',cnt[4]+cnt[5]+cnt[6]):'')+`</table>`+
    (X<=10&&Y<=10&&Z<=10?`<p style="margin:8px 0 0"><a href="xepchong.html?d=${Array.from({length:Y},()=>Array(X).fill(Z).join(',')).join('~')}&paint=1" target="_blank" rel="noopener">🧊 Xem từng khối nhỏ (tô theo số mặt sơn) →</a></p>`:'');
-  foot='Khai triển chỉ dùng được cho hình lập phương.'}
+  foot=''}
  else if(M.kind==='sph'){const r=S.r;h=`<b>Hình cầu bán kính ${fmt(r)}</b><table>`+row('Diện tích mặt cầu','4 × π × r² = '+fmt(4*r*r)+' π')+row('Thể tích','⁴⁄₃ × π × r³ = '+fmt(4/3*r*r*r)+' π')+`</table>`;foot='Mọi điểm trên mặt cầu cách tâm O một khoảng bằng r.'}
  else if(S.shape==='cyl'){const r=S.r,hh=S.h;h=`<b>Hình trụ r = ${fmt(r)}, h = ${fmt(hh)}</b><table>`+row('Mặt','2 đáy tròn + 1 mặt xung quanh')+row('S xung quanh','2 × π × r × h = '+fmt(2*r*hh)+' π')+row('S toàn phần','2πr(h + r) = '+fmt(2*r*(hh+r))+' π')+row('Thể tích','π × r² × h = '+fmt(r*r*hh)+' π')+`</table>`}
  else if(S.shape==='cone'){const r=S.r,hh=S.h,l=Math.hypot(r,hh);h=`<b>Hình nón r = ${fmt(r)}, h = ${fmt(hh)}</b><table>`+row('Đường sinh l','√(r² + h²) = '+fmt(l))+row('S xung quanh','π × r × l = '+fmt(r*l)+' π')+row('S toàn phần','π r (l + r) = '+fmt(r*(l+r))+' π')+row('Thể tích','⅓ × π × r² × h = '+fmt(r*r*hh/3)+' π')+`</table>`}
@@ -302,7 +376,7 @@ function panelInfo(){
   const m={};M.F.forEach(f=>{const k=f.idx.length;m[k]=(m[k]||0)+1});const nm={3:'tam giác',4:'tứ giác',5:'ngũ giác',6:'lục giác',7:'thất giác',8:'bát giác'};
   foot='Các mặt: '+Object.keys(m).map(k=>m[k]+' '+(nm[k]||k+' cạnh')).join(', ')+'.'}
  $('info').innerHTML=h;$('foot').textContent=foot;
- $('hud').innerHTML=(sh.e+' '+title)+(M.kind==='box'&&S.net<0?'<small>Chọn màu rồi bấm vào ô để tô</small>':'')}
+ $('hud').innerHTML=(sh.e+' '+title)+(M.kind==='box'?'<small>Chọn màu rồi bấm vào ô để tô</small>':'')}
 // ---------- bảng điều khiển
 function buildChips(){$('chips').innerHTML=SHAPES.map(s=>`<button class="chip${s.id===S.shape?' on':''}" data-s="${s.id}">${s.e} ${s.t}</button>`).join('');
  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>setShape(b.dataset.s))}
@@ -313,11 +387,20 @@ function buildToggles(){$('tg').innerHTML=TG.filter(t=>!t[2]||M.kind==='box').ma
  $('tg').querySelectorAll('button').forEach(b=>b.onclick=()=>{S[b.dataset.t]=!S[b.dataset.t];b.classList.toggle('on',S[b.dataset.t]);if(b.dataset.t==='trans'&&S.trans){S.solid=true}dirty=true})}
 function buildPal(){$('pal').innerHTML=`<button class="sw${S.tool===0?' on':''}" data-c="0" title="Xoay khối">🖐</button>`+PAL.slice(1).map((c,i)=>`<button class="sw${S.tool===i+1?' on':''}" data-c="${i+1}" style="background:${c}" title="Tô màu"></button>`).join('')+`<button class="sw${S.tool===-1?' on':''}" data-c="-1" title="Tẩy">🧽</button>`;
  $('pal').querySelectorAll('.sw').forEach(b=>b.onclick=()=>{S.tool=+b.dataset.c;buildPal();cv.classList.toggle('paint',S.tool!==0)})}
-function buildNets(){const el=$('nets');el.innerHTML=NETS.map((c,i)=>{const w=Math.max(...c.map(x=>x[1]))+1,h=Math.max(...c.map(x=>x[0]))+1;return`<button class="nt${i===S.net?' on':''}" data-i="${i}" title="Lưới ${i+1}"><svg viewBox="-.1 -.1 ${w+.2} ${h+.2}">${c.map(x=>`<rect x="${x[1]}" y="${x[0]}" width="1" height="1" fill="#bfdbfe" stroke="#1e3a8a" stroke-width=".07"/>`).join('')}</svg></button>`}).join('');
+function buildNets(){const el=$('nets');
+ if(S.shape!=='cube'){const L=M.kind==='sph'?[]:gnGet();el.innerHTML=L.length>1?L.map((D,i)=>{const w=D.hi[0]-D.lo[0],h=D.hi[1]-D.lo[1],pad=Math.max(w,h)*.04,sw=Math.max(w,h)*.014;return`<button class="nt${i===S.net?' on':''}" data-i="${i}" title="Lưới ${i+1}"><svg viewBox="${D.lo[0]-pad} ${D.lo[1]-pad} ${w+2*pad} ${h+2*pad}">${D.faces.map(f=>`<polygon points="${f.pts.map(p=>p[0].toFixed(2)+','+p[1].toFixed(2)).join(' ')}" fill="#bfdbfe" stroke="#1e3a8a" stroke-width="${sw}" stroke-linejoin="round"/>`).join('')}</svg></button>`}).join(''):'';
+  el.querySelectorAll('.nt').forEach(b=>b.onclick=()=>{S.net=+b.dataset.i;buildNets();dirty=true});return}
+ el.innerHTML=NETS.map((c,i)=>{const w=Math.max(...c.map(x=>x[1]))+1,h=Math.max(...c.map(x=>x[0]))+1;return`<button class="nt${i===S.net?' on':''}" data-i="${i}" title="Lưới ${i+1}"><svg viewBox="-.1 -.1 ${w+.2} ${h+.2}">${c.map(x=>`<rect x="${x[1]}" y="${x[0]}" width="1" height="1" fill="#bfdbfe" stroke="#1e3a8a" stroke-width=".07"/>`).join('')}</svg></button>`}).join('');
  el.querySelectorAll('.nt').forEach(b=>b.onclick=()=>{S.net=+b.dataset.i;buildNets();dirty=true})}
-function setNetUI(){const open=S.net>=0;$('netOn').textContent=open?'Đóng khai triển':'Mở khai triển';$('netOn').classList.toggle('on',open);$('nets').style.display=open?'flex':'none';$('foldSl').style.display=open?'flex':'none';$('netPlay').style.display=open?'':'none'}
-function netToggle(){if(S.net>=0){S.lastNet=S.net;S.net=-1;go(ISO.yaw,ISO.pitch)}else{if(S.shape!=='cube')return;S.net=S.lastNet||0;S.fold=1;$('fold').value=100;buildNets();go(-.35,1.0);fa={t0:performance.now()+350,f0:1,to:0,T:1700}}setNetUI();dirty=true}
-function setShape(id){S.shape=id;S.net=-1;S.fold=1;buildChips();buildParams();rebuild();buildToggles();$('boxOnly').style.display=M.kind==='box'?'':'none';$('netBox').style.display=id==='cube'?'':'none';setNetUI();cv.classList.toggle('paint',S.tool!==0&&M.kind==='box');go(ISO.yaw,ISO.pitch);
+const NETNOTE={prism:()=>`Gồm 2 đáy (đa giác đều ${S.ns} cạnh) và ${S.ns} hình chữ nhật là các mặt bên.`,pyr:()=>`Gồm 1 đáy (đa giác đều ${S.ns} cạnh) và ${S.ns} tam giác cân là các mặt bên.`,frus:()=>`Gồm 2 đáy (đa giác đều ${S.ns} cạnh, một lớn một nhỏ) và ${S.ns} hình thang cân là các mặt bên.`,
+ tetra:()=>'Gồm 4 tam giác đều bằng nhau.',octa:()=>'Gồm 8 tam giác đều bằng nhau.',dode:()=>'Gồm 12 ngũ giác đều bằng nhau.',icosa:()=>'Gồm 20 tam giác đều bằng nhau.',
+ box:()=>`Gồm 6 hình chữ nhật, từng cặp bằng nhau: ${S.a}×${S.b}, ${S.b}×${S.c}, ${S.a}×${S.c} (mỗi cặp 2 hình).`,
+ cyl:()=>`Gồm 1 hình chữ nhật (dài bằng chu vi đáy 2πr ≈ ${fmt(2*Math.PI*S.r)}, rộng bằng chiều cao h = ${fmt(S.h)}) và 2 hình tròn bán kính ${fmt(S.r)}.`,
+ cone:()=>{const l=Math.hypot(S.r,S.h);return`Gồm 1 hình quạt (bán kính bằng đường sinh l ≈ ${fmt(l)}, góc ở tâm ≈ ${Math.round(360*S.r/l)}°, cung dài bằng chu vi đáy 2πr) và 1 hình tròn đáy bán kính ${fmt(S.r)}.`}};
+function setNetUI(){const open=S.net>=0;const sh=SHAPES.find(s=>s.id===S.shape);$('netH').textContent='🗺️ Khai triển '+sh.t.toLowerCase();const nn=$('netNote');nn.style.display=open&&NETNOTE[S.shape]?'':'none';if(open&&NETNOTE[S.shape])nn.textContent=NETNOTE[S.shape]();
+$('netOn').textContent=open?'Đóng khai triển':'Mở khai triển';$('netOn').classList.toggle('on',open);$('nets').style.display=open?'flex':'none';$('foldSl').style.display=open?'flex':'none';$('netPlay').style.display=open?'':'none'}
+function netToggle(){if(S.net>=0){S.lastNet=S.net;S.net=-1;go(ISO.yaw,ISO.pitch)}else{if(M.kind==='sph')return;if(S.shape!=='cube'&&!gnGet().length)return;S.net=Math.min(S.lastNet||0,S.shape==='cube'?NETS.length-1:gnGet().length-1);S.fold=1;$('fold').value=100;buildNets();go(-.35,1.0);fa={t0:performance.now()+350,f0:1,to:0,T:1700}}setNetUI();dirty=true}
+function setShape(id){S.shape=id;S.net=-1;S.fold=1;buildChips();buildParams();rebuild();buildToggles();$('boxOnly').style.display=M.kind==='box'?'':'none';$('netBox').style.display=M.kind==='sph'?'none':'';setNetUI();cv.classList.toggle('paint',S.tool!==0&&M.kind==='box');go(ISO.yaw,ISO.pitch);
  const u=new URL(location.href);u.searchParams.set('s',id);history.replaceState(null,'',u)}
 // ---------- máy ảnh: chuyển động
 let tw=null,fa=null;
@@ -355,9 +438,9 @@ function loop(now){
 const q=new URLSearchParams(location.search);
 ['n','a','b','c','ns'].forEach(k=>{if(q.has(k)){const v=+q.get(k);if(v>0&&v<=10)S[k]=Math.round(v)}});
 if(q.has('s')&&SHAPES.some(s=>s.id===q.get('s')))S.shape=q.get('s');
-buildChips();buildParams();buildPal();buildNets();M=build();buildToggles();$('boxOnly').style.display=M.kind==='box'?'':'none';$('netBox').style.display=S.shape==='cube'?'':'none';setNetUI();panelInfo();fit();
-if(q.has('net')&&S.shape==='cube'){S.net=Math.max(0,Math.min(NETS.length-1,+q.get('net')||0));S.fold=1;S.yaw=-.35;S.pitch=1.0;buildNets();setNetUI()}
+buildChips();buildParams();buildPal();M=build();buildNets();buildToggles();$('boxOnly').style.display=M.kind==='box'?'':'none';$('netBox').style.display=M.kind==='sph'?'none':'';setNetUI();panelInfo();fit();
+if(q.has('net')&&M.kind!=='sph'){const nl=S.shape==='cube'?NETS.length:gnGet().length;if(nl){S.net=Math.max(0,Math.min(nl-1,+q.get('net')||0));S.fold=1;S.yaw=-.35;S.pitch=1.0;buildNets();setNetUI()}}
 requestAnimationFrame(loop);
-window.__A={S,PT,get M(){return M},get HIT(){return HIT},NETS,setShape,rebuild,draw:()=>{dirty=true},cget,go,netData};
+window.__A={S,PT,get M(){return M},get HIT(){return HIT},NETS,setShape,rebuild,draw:()=>{dirty=true},cget,go,netData,gnGet,gnPos,gnTf,netToggle,buildNets};
 })();
 </script></body></html>
