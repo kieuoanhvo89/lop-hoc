@@ -60,6 +60,18 @@ service cloud.firestore {
         allow delete: if isTeacher() && mfile(fid).teacherId == request.auth.uid;
       }
     }
+    function tst(t) { return get(/databases/$(db)/documents/tests/$(t)).data; }
+    match /tests/{tid} {
+      allow read: if signed() && (resource.data.teacherId == request.auth.uid || inClass(resource.data.classId));
+      allow create: if isTeacher() && request.resource.data.teacherId == request.auth.uid;
+      allow update, delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
+      match /subs/{uid} {
+        allow read: if signed() && (request.auth.uid == uid || tst(tid).teacherId == request.auth.uid);
+        allow create: if signed() && request.auth.uid == uid && inClass(tst(tid).classId) && tst(tid).status == 'open';
+        allow update: if signed() && (tst(tid).teacherId == request.auth.uid || (request.auth.uid == uid && (!resource.data.keys().hasAny(['sub']) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ml', 'mlt']))));
+        allow delete: if signed() && tst(tid).teacherId == request.auth.uid;
+      }
+    }
     match /chats/{sid} {
       allow read: if signed() && (request.auth.uid == sid || resource.data.teacherId == request.auth.uid);
       allow create, update: if signed() && request.resource.data.keys().hasOnly(['teacherId','studentId','name','last','lastAt','lastBy']) && request.resource.data.studentId == sid && (request.auth.uid == sid || isMyStu(sid)) && request.resource.data.teacherId == get(/databases/$(db)/documents/users/$(sid)).data.teacherId;
