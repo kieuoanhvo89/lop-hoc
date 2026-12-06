@@ -68,8 +68,16 @@ service cloud.firestore {
       match /subs/{uid} {
         allow read: if signed() && (request.auth.uid == uid || tst(tid).teacherId == request.auth.uid);
         allow create: if signed() && request.auth.uid == uid && inClass(tst(tid).classId) && tst(tid).status == 'open';
-        allow update: if signed() && (tst(tid).teacherId == request.auth.uid || (request.auth.uid == uid && (!resource.data.keys().hasAny(['sub']) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ml', 'mlt']))));
+        allow update: if signed() && (tst(tid).teacherId == request.auth.uid || (request.auth.uid == uid && (
+          !resource.data.keys().hasAny(['sub'])
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ml', 'mlt'])
+          || (!resource.data.keys().hasAny(['gd']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sc', 'mx', 'ok', 'nw', 'wr', 'pend', 'gd', 'ml', 'mlt'])))));
         allow delete: if signed() && tst(tid).teacherId == request.auth.uid;
+      }
+      /* đáp án: chỉ giáo viên, hoặc học sinh đã nộp bài (có trường sub) mới đọc được */
+      match /key/{k} {
+        allow read: if signed() && (tst(tid).teacherId == request.auth.uid || (exists(/databases/$(db)/documents/tests/$(tid)/subs/$(request.auth.uid)) && get(/databases/$(db)/documents/tests/$(tid)/subs/$(request.auth.uid)).data.keys().hasAny(['sub'])));
+        allow create, update, delete: if isTeacher() && tst(tid).teacherId == request.auth.uid;
       }
     }
     match /chats/{sid} {
