@@ -2646,7 +2646,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1796563419";
+const BUILD="1796567171";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
@@ -3320,8 +3320,11 @@ const GM_GAMES={
  car:{n:"Đua xe",e:"🏎️",t:"race",c:["#f97316","#dc2626"],d:"Mỗi câu đúng, xe tiến lên một đoạn. Ai về đích trước là nhất; game chỉ kết thúc khi mọi bạn về đích hoặc làm hết bộ câu hỏi (hay cô bấm kết thúc)."},
  run:{n:"Chạy thi",e:"🏃",t:"race",c:["#22c55e","#0d9488"],d:"Mỗi câu đúng, vận động viên chạy thêm một đoạn. Ai chạm vạch đích trước là nhất; game chỉ kết thúc khi mọi bạn về đích hoặc làm hết bộ câu hỏi (hay cô bấm kết thúc)."},
  jet:{n:"Bắn máy bay",e:"✈️",t:"shoot",c:["#38bdf8","#4f46e5"],d:"Mỗi câu đúng bắn trúng máy bay của mình một phát. Ai hạ đủ máy bay trước là nhất; game chỉ kết thúc khi mọi bạn hạ đủ hoặc làm hết bộ câu hỏi (hay cô bấm kết thúc)."},
+ dart:{n:"Ném phi tiêu",e:"🎯",t:"pts",c:["#ef4444","#fbbf24"],d:"Mỗi câu đúng được một phi tiêu: em chọn hướng ném và canh lực ném để phi tiêu cắm vào vòng 7–8–9–10 điểm. Ai nhiều điểm nhất khi cả lớp làm hết bộ câu hỏi (hoặc cô bấm kết thúc) là nhất."},
+ fish:{n:"Câu cá",e:"🎣",t:"pts",c:["#0ea5e9","#14b8a6"],d:"Mỗi câu đúng được quăng cần câu: em chọn vùng nước để quăng, cá ở mỗi vùng mang số điểm thay đổi liên tục. Ai nhiều điểm nhất khi cả lớp làm hết bộ câu hỏi (hoặc cô bấm kết thúc) là nhất."},
+ luck:{n:"Rút quẻ may mắn",e:"🎴",t:"pts",c:["#a855f7","#ec4899"],d:"Mỗi câu đúng được rút 3 quẻ, mỗi quẻ 7, 8, 9 hoặc 10 điểm: một câu đúng được từ 21 đến 30 điểm. Ai nhiều điểm nhất khi cả lớp làm hết bộ câu hỏi (hoặc cô bấm kết thúc) là nhất."},
  tug:{n:"Kéo co",e:"💪",t:"tug",c:["#f59e0b","#b45309"],d:"Hai đội kéo dây. Mỗi câu đúng kéo dây về phía đội mình, kéo qua vạch là thắng."},
- soc:{n:"Đá banh",e:"⚽",t:"ball",c:["#16a34a","#15803d"],d:"Hai đội đá banh. Mỗi câu đúng đẩy bóng về khung thành đối phương, bóng vào lưới là ghi bàn."}
+ soc:{n:"Đá banh (sút phạt)",e:"⚽",t:"pen",c:["#16a34a","#15803d"],d:"Hai đội đá banh. Mỗi câu đúng được một quả sút phạt: em chọn hướng sút và canh lực sút để đưa bóng vào khung thành, tránh thủ môn. Đội ghi nhiều bàn hơn khi làm hết bộ câu hỏi (hoặc cô bấm kết thúc) là thắng."}
 };
 const GM_COL=["#ef4444","#3b82f6","#22c55e","#f59e0b","#a855f7","#ec4899"];
 const GM_TN=["Đội Đỏ","Đội Xanh","Đội Lá","Đội Vàng","Đội Tím","Đội Hồng"];
@@ -3476,28 +3479,38 @@ const GM_SVG={
 };
 /* ---- trạng thái trận đấu ---- */
 function gmMake(c){const gg=GM_GAMES[c.k];return{k:c.k,type:gg.t,tg:c.tg||10,K:c.K||8,gw:c.gw||3,hp:3,ents:{},ord:[],sz:[1,1],goals:[0,0],base:0,over:false,win:null,nfin:0,ev:null,dom:null}}
-function gmAddEnt(g,id,name,col,team){if(g.ents[id])return;g.ents[id]={id,n:name,c:col,v:0,t:0,team:team==null?-1:team};g.ord.push(id)}
+function gmAddEnt(g,id,name,col,team){if(g.ents[id])return;g.ents[id]={id,n:name,c:col,v:0,p:0,t:0,team:team==null?-1:team};g.ord.push(id)}
 function gmD(g){const a=g.ents.t0,b=g.ents.t1;if(!a||!b)return 0;const av=(g.sz[0]+g.sz[1])/2||1;return a.v*(av/(g.sz[0]||1))-b.v*(av/(g.sz[1]||1))}
 function gmHit(g,id,now){const e=g.ents[id];if(!e||g.over||e.fin)return null;e.v++;e.t=now||Date.now();g.ev={id,k:"hit"};
+ if(g.type==="pts"||g.type==="pen")return g.ev;
  if(g.type==="race"||g.type==="shoot"){if(e.v>=g.tg){e.fin=++g.nfin;if(g.win==null)g.win=id;g.ev.k=g.nfin===1?"win":"down";if(g.ord.every(i=>g.ents[i].fin))g.over=true}else if(g.type==="shoot"&&e.v%g.hp===0)g.ev.k="down"}
  else{const d=gmD(g);if(g.type==="tug"){if(Math.abs(d)>=g.K){g.over=true;g.win=d>0?0:1;g.ev.k="win"}}
   else{const dd=d-g.base;if(Math.abs(dd)>=g.K){const t=dd>0?0:1;g.goals[t]++;g.base=d;g.ev.k="goal";g.ev.t=t;if(g.goals[t]>=g.gw){g.over=true;g.win=t;g.ev.k="win"}}}}
  return g.ev}
-const gmRank=g=>g.ord.map(id=>g.ents[id]).sort((a,b)=>b.v-a.v||(a.fin||1e9)-(b.fin||1e9)||(a.t||9e15)-(b.t||9e15)||String(a.n).localeCompare(b.n));
-function gmForceEnd(g){if(!g||g.over)return;g.over=true;g.ev=null;if(g.win!=null)return;
- if(g.type==="race"||g.type==="shoot"){const r=gmRank(g);if(r.length&&r[0].v>0&&(r.length<2||r[1].v<r[0].v)){g.win=r[0].id;g.lead=true}}
+/* trò có thưởng (ném phi tiêu, câu cá, rút quẻ, sút phạt): mỗi câu đúng được một lượt thưởng, điểm/bàn thắng cộng sau */
+function gmAddPts(g,id,pts,now){const e=g.ents[id];if(!e)return null;e.p=(e.p||0)+pts;e.t=now||Date.now();g.ev={id,k:"pts",pts};return g.ev}
+function gmGoal(g,t,now){g.goals[t]++;const e=g.ents["t"+t];if(e)e.t=now||Date.now();g.ev={id:"t"+t,k:"goal",t};return g.ev}
+const gmKey=(g,e)=>g.type==="pts"?(e.p||0):g.type==="pen"?(g.goals[e.team]||0):e.v;
+const gmRank=g=>g.ord.map(id=>g.ents[id]).sort((a,b)=>gmKey(g,b)-gmKey(g,a)||b.v-a.v||(a.fin||1e9)-(b.fin||1e9)||(a.t||9e15)-(b.t||9e15)||String(a.n).localeCompare(b.n));
+function gmForceEnd(g,nat){if(!g||g.over)return;g.over=true;g.ev=null;if(g.win!=null)return;
+ if(g.type==="pts"){const r=gmRank(g);if(r.length&&(r[0].p||0)>0&&(r.length<2||(r[1].p||0)<(r[0].p||0))){g.win=r[0].id;if(!nat)g.lead=true}}
+ else if(g.type==="pen"){if(g.goals[0]!==g.goals[1]){g.win=g.goals[0]>g.goals[1]?0:1;if(!nat)g.lead=true}}
+ else if(g.type==="race"||g.type==="shoot"){const r=gmRank(g);if(r.length&&r[0].v>0&&(r.length<2||r[1].v<r[0].v)){g.win=r[0].id;g.lead=true}}
  else if(g.type==="tug"){const d=gmD(g);if(d!==0){g.win=d>0?0:1;g.lead=true}}
  else{if(g.goals[0]!==g.goals[1])g.win=g.goals[0]>g.goals[1]?0:1;else{const d=gmD(g)-g.base;if(d!==0)g.win=d>0?0:1}if(g.win!=null)g.lead=true}}
-const gmWinName=g=>g.win==null?"":(g.type==="race"||g.type==="shoot"?(g.ents[g.win]||{}).n:(g.ents["t"+g.win]||{}).n)||"";
+const gmWinName=g=>g.win==null?"":(g.type==="race"||g.type==="shoot"||g.type==="pts"?(g.ents[g.win]||{}).n:(g.ents["t"+g.win]||{}).n)||"";
 /* ---- dựng màn chơi ---- */
 function gmBuild(box,g){const nm=e=>esc(e.n);let h="";
  if(g.type==="race"){h=`<div class="gmr ${g.k}">${g.ord.map(id=>{const e=g.ents[id];return`<div class="lane" data-id="${esc(id)}" style="--c:${e.c}"><span class="nm">${nm(e)}</span><div class="trk"><i class="fin"></i><b class="vh">${GM_SVG[g.k==="car"?"car":"run"](e.c)}</b></div><span class="sc"></span></div>`}).join("")}</div>`}
  else if(g.type==="shoot"){h=`<div class="gms">${g.ord.map((id,i)=>{const e=g.ents[id];return`<div class="cell" data-id="${esc(id)}" style="--c:${e.c};--d:${(i*.37%2).toFixed(2)}s"><div class="nm">${nm(e)}</div><div class="sky"><span class="pl">${GM_SVG.jet(e.c)}</span><i class="msl"></i><span class="bm">💥</span></div><div class="hpb"><i></i></div><div class="gn">${GM_SVG.gun(e.c)}</div><div class="sc"></div></div>`}).join("")}</div>`}
  else if(g.type==="tug"){const t=[g.ents.t0,g.ents.t1],n=i=>Math.max(2,Math.min(6,g.sz[i]||3)),fig=i=>Array.from({length:n(i)},()=>`<span class="pp">${GM_SVG.man(t[i].c)}</span>`).join("");
   h=`<div class="gmt"><div class="hdr">${t.map(e=>`<div class="tm" style="--c:${e.c}"><b>${nm(e)}</b><span class="sc"></span></div>`).join("")}</div><div class="zl"></div><div class="zr"></div><div class="mid"></div><div class="grp"><div class="side l">${fig(0)}</div><div class="rope"><i class="flag"></i></div><div class="side r">${fig(1)}</div></div></div>`}
+ else if(g.type==="pts"){h=`<div class="gmp">${g.ord.map(id=>{const e=g.ents[id];return`<div class="pr" data-id="${esc(id)}" style="--c:${e.c}"><span class="rk"></span><span class="nm">${nm(e)}</span><div class="bar"><i></i></div><b class="pt">0</b><span class="ok"></span></div>`}).join("")}</div>`}
+ else if(g.type==="pen"){const t=[g.ents.t0,g.ents.t1];h=`<div class="gmpn"><div class="tm" style="--c:${t[0].c}"><b>${nm(t[0])}</b><em class="g0">0</em><span class="ok o0"></span></div><div class="mid"><div class="bl">⚽</div><small>Mỗi câu đúng = 1 quả sút phạt</small><div class="banner"></div></div><div class="tm" style="--c:${t[1].c}"><b>${nm(t[1])}</b><em class="g1">0</em><span class="ok o1"></span></div></div>`}
  else{const t=[g.ents.t0,g.ents.t1];h=`<div class="gmb"><div class="score"><span style="--c:${t[0].c}"><b>${nm(t[0])}</b> <em class="g0">0</em></span><span class="vs">–</span><span style="--c:${t[1].c}"><em class="g1">0</em> <b>${nm(t[1])}</b></span></div><div class="pitch"><i class="cl"></i><i class="cc"></i><div class="gl l" style="--c:${t[0].c}"></div><div class="gl r" style="--c:${t[1].c}"></div><span class="plr a">${GM_SVG.man(t[0].c)}</span><span class="plr b">${GM_SVG.man(t[1].c)}</span><span class="ball">⚽</span><div class="banner"></div></div><div class="sc"></div></div>`}
  box.innerHTML=`<div class="gmsc">${h}</div>`;const dom={n:g.ord.length,box};
  if(g.type==="race")dom.l=Object.fromEntries([...box.querySelectorAll(".lane")].map(e=>[e.dataset.id,e]));
+ if(g.type==="pts")dom.l=Object.fromEntries([...box.querySelectorAll(".pr")].map(e=>[e.dataset.id,e]));
  if(g.type==="shoot")dom.l=Object.fromEntries([...box.querySelectorAll(".cell")].map(e=>[e.dataset.id,e]));
  g.dom=dom}
 const gmRestart=(el,c)=>{if(!el)return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
@@ -3507,14 +3520,18 @@ function gmPaint(g,quiet){const box=g.dom&&g.dom.box;if(!box)return;if(g.dom.n!=
   if(ev&&g.dom.l[ev.id]){const L=g.dom.l[ev.id];gmRestart(L,"fire");if(ev.k==="down"||ev.k==="win")setTimeout(()=>gmRestart(L,"boom"),380)}}
  else if(g.type==="tug"){const d=gmD(g),p=Math.max(-1,Math.min(1,d/g.K)),r=box.querySelector(".gmt");if(!r)return;r.querySelector(".grp").style.transform=`translateX(${(-p*24).toFixed(2)}%)`;const sc=r.querySelectorAll(".tm .sc");sc.forEach((s,i)=>s.textContent=g.ents["t"+i].v+" câu đúng");
   r.querySelectorAll(".pp").forEach(x=>{if(ev&&ev.id){x.classList.remove("jerk");void x.offsetWidth;x.classList.add("jerk")}})}
+ else if(g.type==="pts"){const rk=gmRank(g),mx=Math.max(30,...rk.map(e=>e.p||0));rk.forEach((e,i)=>{const L=g.dom.l[e.id];if(!L)return;L.style.order=i;L.querySelector(".rk").textContent=i+1;L.querySelector(".bar i").style.width=((e.p||0)/mx*100)+"%";L.querySelector(".pt").textContent=e.p||0;L.querySelector(".ok").textContent="✓"+e.v;L.classList.toggle("win",g.win===e.id)});if(ev&&ev.k==="pts"&&g.dom.l[ev.id])gmRestart(g.dom.l[ev.id],"pop")}
+ else if(g.type==="pen"){const r=box.querySelector(".gmpn");if(!r)return;r.querySelector(".g0").textContent=g.goals[0];r.querySelector(".g1").textContent=g.goals[1];r.querySelector(".o0").textContent="✓ "+g.ents.t0.v+" câu đúng";r.querySelector(".o1").textContent="✓ "+g.ents.t1.v+" câu đúng";
+  if(ev&&(ev.k==="goal"||ev.k==="win")){const b=r.querySelector(".banner");b.textContent=ev.k==="win"?"🏆 "+gmWinName(g)+" thắng!":"⚽ VÀO! "+g.ents["t"+ev.t].n;gmRestart(b,"on");gmRestart(r.querySelector(".bl"),"pop")}}
  else{const r=box.querySelector(".gmb");if(!r)return;const dd=gmD(g)-g.base,p=Math.max(-1,Math.min(1,dd/g.K)),x=50+p*42;r.querySelector(".ball").style.left=x+"%";r.querySelector(".plr.a").style.left=(x-9)+"%";r.querySelector(".plr.b").style.left=(x+3)+"%";
   r.querySelector(".g0").textContent=g.goals[0];r.querySelector(".g1").textContent=g.goals[1];r.querySelector(".sc").textContent=g.ents.t0.v+" câu đúng · "+g.ents.t1.v+" câu đúng";
   if(ev&&(ev.k==="goal"||ev.k==="win")){const b=r.querySelector(".banner");b.textContent=ev.k==="win"?"🏆 "+gmWinName(g)+" thắng!":"⚽ BÀN THẮNG! "+g.ents["t"+ev.t].n;gmRestart(b,"on");r.querySelector(".pitch").classList.add("shake");setTimeout(()=>{const pp=r.querySelector(".pitch");if(pp)pp.classList.remove("shake")},700)}}
  if(ev){if(ev.k==="win")gmSfx.win();else if(ev.k==="goal")gmSfx.goal();else if(ev.k==="down")gmSfx.down();else gmSfx.hit()}}
 /* màn kết thúc dùng chung */
-function gmEndHtml(g,extra){const w=gmWinName(g),race=g.type==="race"||g.type==="shoot",rk=gmRank(g);
- return`<div class="gmend"><div style="font-size:72px;line-height:1">🏆</div><h1>${w?esc(w)+(g.lead?" dẫn đầu!":" thắng!"):"Kết thúc"}</h1>${g.type==="ball"?`<h2>${esc(g.ents.t0.n)} ${g.goals[0]} – ${g.goals[1]} ${esc(g.ents.t1.n)}</h2>`:""}
- <div class="gmtb"><table class="qt"><tr><th>Hạng</th><th>${race&&g.ord.length&&String(g.ord[0])[0]!=="t"?"Tên":"Đội"}</th><th class="n">Số câu đúng</th>${race?"<th>Về đích</th>":""}</tr>${rk.slice(0,12).map((e,i)=>`<tr><td>${medal(i+1)}</td><td><span class="dot" style="background:${e.c}"></span>${esc(e.n)}</td><td class="n"><b>${e.v}</b></td>${race?`<td>${e.fin?"🏁 thứ "+e.fin:"–"}</td>`:""}</tr>`).join("")}</table></div>${extra||""}</div>`}
+function gmEndHtml(g,extra){const w=gmWinName(g),race=g.type==="race"||g.type==="shoot",pts=g.type==="pts",pen=g.type==="pen",rk=gmRank(g),ind=(race||pts)&&g.ord.length&&String(g.ord[0])[0]!=="t";
+ const c1=pts?"Điểm":pen?"Bàn thắng":"Số câu đúng",v1=e=>pts?e.p||0:pen?g.goals[e.team]||0:e.v;
+ return`<div class="gmend"><div style="font-size:72px;line-height:1">🏆</div><h1>${w?esc(w)+(g.lead?" dẫn đầu!":" thắng!"):"Kết thúc"}</h1>${g.type==="ball"||pen?`<h2>${esc(g.ents.t0.n)} ${g.goals[0]} – ${g.goals[1]} ${esc(g.ents.t1.n)}</h2>`:""}
+ <div class="gmtb"><table class="qt"><tr><th>Hạng</th><th>${ind?"Tên":"Đội"}</th><th class="n">${c1}</th>${pts||pen?'<th class="n">Câu đúng</th>':""}${race?"<th>Về đích</th>":""}</tr>${rk.slice(0,12).map((e,i)=>`<tr><td>${medal(i+1)}</td><td><span class="dot" style="background:${e.c}"></span>${esc(e.n)}</td><td class="n"><b>${v1(e)}</b></td>${pts||pen?`<td class="n">${e.v}</td>`:""}${race?`<td>${e.fin?"🏁 thứ "+e.fin:"–"}</td>`:""}</tr>`).join("")}</table></div>${extra||""}</div>`}
 (function(){const s=document.createElement("style");s.textContent=`
 .gmo{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:linear-gradient(160deg,#0b1220,#1e1b4b);color:#fff}
 .gmo .gh{display:flex;gap:8px;align-items:center;padding:8px 14px;flex-wrap:wrap;flex:none}.gmo .gh .t{font-size:clamp(16px,2.6vh,24px);font-weight:800}
@@ -3613,7 +3630,7 @@ ACT.gmsetup=async d=>{if(GM.busy||GMB||GMH)return;GM.busy=true;toast("Đang chu�
  <div class="row" style="margin-top:6px"><div><label class="l">Độ dài trận</label><select id="gms_len"></select></div><div><label class="l">Giây cho mỗi câu</label><input id="gms_sec" type="number" min="5" max="300" value="20" style="width:90px"></div></div>
  <div id="gms_dev">${live?`<p class="note">Lớp: <b>${esc(H.a.className||"")}</b> – các em đang vào học sẽ thấy nút “Vào chơi” ngay trên màn hình.</p>`:`<label class="l">Cho lớp</label><select id="gms_cl">${cl.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>`}<label class="l" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gms_g" ${live?(H.a.guest?"checked":""):"checked"} style="width:auto"> Cho phép em chưa có tài khoản vào bằng link</label></div>
  <p class="note" id="gms_info"></p><div class="row" style="margin-top:8px"><button id="gms_go">▶ Bắt đầu</button><button class="sec" onclick="closeModal()">Hủy</button></div>`);
- const el=id=>$(id),typ=()=>GM_GAMES[S.k].t,stuOn=()=>S.mode==="host"&&S.who==="stu",teamN=()=>typ()==="tug"||typ()==="ball"?2:(stuOn()?0:S.tn);
+ const el=id=>$(id),typ=()=>GM_GAMES[S.k].t,stuOn=()=>S.mode==="host"&&S.who==="stu",teamN=()=>typ()==="tug"||typ()==="ball"||typ()==="pen"?2:(stuOn()?0:S.tn),IND=()=>["race","shoot","pts"].includes(typ()),un=()=>S.k==="car"?"xe":S.k==="run"?"vận động viên":S.k==="jet"?"máy bay":"người chơi";
  const curNames=()=>{const a=[...o.querySelectorAll(".gms_sc:checked")].map(c=>c.value),m=el("gms_man")?el("gms_man").value.split(/\r?\n/).map(x=>x.replace(/\s+/g," ").trim().slice(0,30)).filter(Boolean):[];return a.concat(m).slice(0,14)};
  const scInfo=()=>{const e=el("gms_scn");if(!e)return;const all=[...o.querySelectorAll(".gms_sc:checked")].length+(el("gms_man")?el("gms_man").value.split(/\r?\n/).filter(x=>x.trim()).length:0);e.textContent="Đã chọn "+Math.min(all,14)+"/14 em"+(all>14?" (chỉ lấy 14 em đầu)":"")};
  const loadSl=async()=>{const e=el("gms_sl");if(!e)return;if(!S.cls){e.innerHTML='<span class="note">Cô chưa có lớp nào. Cô gõ tên các em vào ô bên dưới nhé.</span>';scInfo();return}
@@ -3623,17 +3640,17 @@ ACT.gmsetup=async d=>{if(GM.busy||GMB||GMH)return;GM.busy=true;toast("Đang chu�
  const rosUI=()=>{const e=el("gms_ros");if(!e)return;if(S.mode!=="host"){e.innerHTML="";return}
   e.innerHTML=`<label class="l">Ai trả lời?</label><label class="l" style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="gmw" value="team" ${S.who==="team"?"checked":""} style="width:auto;margin-top:4px"><span>Theo đội – cô bấm đội nào trả lời đúng.</span></label><label class="l" style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="gmw" value="stu" ${S.who==="stu"?"checked":""} style="width:auto;margin-top:4px"><span><b>Từng học sinh</b> – màn hình hiện tên các em, cô bấm ✓ đúng hoặc ✗ sai cho từng em (tối đa 14 em).</span></label>
   ${S.who==="stu"?`<div class="row" style="margin-top:4px"><select id="gms_cls">${cl.map(c=>`<option value="${c.id}" ${c.id===S.cls?"selected":""}>${esc(c.name)}</option>`).join("")||'<option value="">(chưa có lớp)</option>'}</select><span class="note" id="gms_scn"></span></div><div id="gms_sl" style="max-height:20vh;overflow:auto;border:1px solid var(--bd);border-radius:10px;padding:6px 10px;margin-top:6px"></div><label class="l">Hoặc gõ thêm tên các em (mỗi dòng một tên)</label><textarea id="gms_man" rows="2" placeholder="Nguyễn An&#10;Trần Bình"></textarea>`:""}`;if(S.who==="stu")loadSl()};
- const lenLbl=()=>({race:["Ngắn (6 câu đúng)","Vừa (10 câu đúng)","Dài (15 câu đúng)"],shoot:["Ngắn (hạ 2 máy bay)","Vừa (hạ 3 máy bay)","Dài (hạ 5 máy bay)"],tug:["Ngắn (hơn 5 câu)","Vừa (hơn 8 câu)","Dài (hơn 12 câu)"],ball:["Ngắn (thắng 2 bàn)","Vừa (thắng 3 bàn)","Dài (thắng 5 bàn)"]})[typ()];
- const need=()=>{const t=typ(),i=S.len;return t==="race"?GM_LEN.race[i]:t==="shoot"?GM_LEN.shoot[i]*3:t==="tug"?GM_LEN.tug[i]:GM_LEN.ball[i]*4};
+ const lenLbl=()=>({race:["Ngắn (6 câu đúng)","Vừa (10 câu đúng)","Dài (15 câu đúng)"],shoot:["Ngắn (hạ 2 máy bay)","Vừa (hạ 3 máy bay)","Dài (hạ 5 máy bay)"],tug:["Ngắn (hơn 5 câu)","Vừa (hơn 8 câu)","Dài (hơn 12 câu)"],ball:["Ngắn (thắng 2 bàn)","Vừa (thắng 3 bàn)","Dài (thắng 5 bàn)"],pts:["Làm hết bộ câu hỏi"],pen:["Làm hết bộ câu hỏi"]})[typ()];
+ const need=()=>{const t=typ(),i=S.len;if(t==="pts"||t==="pen")return picked();return t==="race"?GM_LEN.race[i]:t==="shoot"?GM_LEN.shoot[i]*3:t==="tug"?GM_LEN.tug[i]:GM_LEN.ball[i]*4};
  const render=()=>{el("gms_k").innerHTML=Object.keys(GM_GAMES).map(k=>`<button class="${k===S.k?"":"sec "}sm" data-gk="${k}">${GM_GAMES[k].e} ${GM_GAMES[k].n}</button>`).join("");el("gms_d").textContent=GM_GAMES[S.k].d;const t=typ();
   if(S.mode==="host"&&S.tn<2)S.tn=3;let th="";
-  if((t==="race"||t==="shoot")&&stuOn())th='<p class="note">Mỗi em được chọn là một '+(S.k==="car"?"xe":S.k==="run"?"vận động viên":"máy bay")+' trên đường đua.</p>';
-  else if(t==="race"||t==="shoot")th=`<label class="l">Ai chơi với nhau?</label><select id="gms_tn">${S.mode==="dev"?`<option value="0">Từng em chơi riêng (mỗi em một ${S.k==="car"?"xe":S.k==="run"?"vận động viên":"máy bay"})</option>`:""}${[2,3,4,5,6].map(n=>`<option value="${n}">Chia ${n} đội</option>`).join("")}</select>`;
+  if(IND()&&stuOn())th=t==="pts"?'<p class="note">Mỗi em chơi riêng, tự nhận điểm thưởng của mình.</p>':'<p class="note">Mỗi em được chọn là một '+un()+' trên đường đua.</p>';
+  else if(IND())th=`<label class="l">Ai chơi với nhau?</label><select id="gms_tn">${S.mode==="dev"?`<option value="0">Từng em chơi riêng (mỗi em một ${un()})</option>`:""}${[2,3,4,5,6].map(n=>`<option value="${n}">Chia ${n} đội</option>`).join("")}</select>`;
   else th=`<p class="note">Game này chơi giữa 2 đội${S.mode==="dev"?" (hệ thống tự chia học sinh vào 2 đội cân bằng)":""}.</p>`;
   const n=teamN();if(n>0)th+=`<div class="row" style="margin-top:6px">${Array.from({length:n},(_,i)=>`<input class="gms_nm" data-i="${i}" maxlength="24" value="${esc(S.names[i])}" style="width:132px;border:3px solid ${GM_COL[i]}">`).join("")}</div>`;
-  el("gms_team").innerHTML=th;if(el("gms_tn"))el("gms_tn").value=String(S.tn);el("gms_len").innerHTML=lenLbl().map((x,i)=>`<option value="${i}">${x}</option>`).join("");el("gms_len").value=String(S.len);el("gms_dev").style.display=S.mode==="dev"?"block":"none";info()};
+  el("gms_team").innerHTML=th;if(el("gms_tn"))el("gms_tn").value=String(S.tn);el("gms_len").innerHTML=lenLbl().map((x,i)=>`<option value="${i}">${x}</option>`).join("");el("gms_len").value=String(S.len);el("gms_len").parentElement.style.display=(t==="pts"||t==="pen")?"none":"";el("gms_dev").style.display=S.mode==="dev"?"block":"none";info()};
  const picked=()=>[...o.querySelectorAll(".gms_set:checked")].reduce((s,c)=>s+((bank.find(b=>b.id===c.value)||{qs:[]}).qs.length),0);
- const info=()=>{const n=picked(),les=el("gms_les").value?" + câu từ bài giảng":"";el("gms_info").textContent=`Đã chọn ${n} câu${les}. Cần ít nhất 4 câu. Trận này cần khoảng ${need()} câu trả lời đúng; câu hỏi sẽ lặp lại nếu chưa đủ.`};
+ const info=()=>{const n=picked(),les=el("gms_les").value?" + câu từ bài giảng":"";el("gms_info").textContent=typ()==="pts"||typ()==="pen"?`Đã chọn ${n} câu${les}. Cần ít nhất 4 câu. Mỗi câu được hỏi một lần; trận kết thúc khi cả lớp làm hết bộ câu hỏi hoặc khi cô bấm Kết thúc. Mỗi câu đúng được một lượt thưởng.`:`Đã chọn ${n} câu${les}. Cần ít nhất 4 câu. Trận này cần khoảng ${need()} câu trả lời đúng; câu hỏi sẽ lặp lại nếu chưa đủ.`};
  o.addEventListener("click",e=>{const b=e.target.closest("[data-gk]");if(b){S.k=b.dataset.gk;render()}});
  o.addEventListener("change",e=>{const t=e.target;if(t.name==="gmm"){S.mode=t.value;rosUI();render()}else if(t.name==="gmw"){S.who=t.value;rosUI();render()}else if(t.id==="gms_cls"){S.cls=t.value;loadSl()}else if(t.classList.contains("gms_sc")){const ck=[...o.querySelectorAll(".gms_sc:checked")];if(ck.length+(el("gms_man")?el("gms_man").value.split(/\r?\n/).filter(x=>x.trim()).length:0)>14){t.checked=false;toast("Mỗi lượt chọn tối đa 14 em.")}S.pick[S.cls]=new Set([...o.querySelectorAll(".gms_sc:checked")].map(c=>c.value));scInfo()}else if(t.id==="gms_tn")S.tn=+t.value;else if(t.id==="gms_len")S.len=+t.value;else if(t.classList.contains("gms_set")||t.id==="gms_les")info()});
  o.addEventListener("input",e=>{if(e.target.classList.contains("gms_nm"))S.names[+e.target.dataset.i]=e.target.value;else if(e.target.id==="gms_man")scInfo()});
@@ -3641,10 +3658,10 @@ ACT.gmsetup=async d=>{if(GM.busy||GMB||GMH)return;GM.busy=true;toast("Đang chu�
    const lid=el("gms_les").value;if(lid){const L=await loadLesson(lid);qs=qs.concat(gmFromLesson(L));title=title||(ls.find(l=>l.id===lid)||{}).title||""}
    if(qs.length<4){toast("Cô chọn ít nhất 4 câu hỏi (từ ngân hàng hoặc bài giảng) nhé.");el("gms_go").disabled=false;return}
    let roster=null;if(stuOn()){const nm=curNames();if(nm.length<2){toast("Cô chọn (hoặc gõ) ít nhất 2 em nhé.");el("gms_go").disabled=false;return}
-    const t0=typ();roster=t0==="race"||t0==="shoot"?nm.map((n,j)=>({n,c:gmCol(j)})):gmShuf(nm).map((n,j)=>({n,tm:j%2,c:GM_COL[j%2]}))}
+    const t0=typ();roster=t0==="race"||t0==="shoot"||t0==="pts"?nm.map((n,j)=>({n,c:gmCol(j)})):gmShuf(nm).map((n,j)=>({n,tm:j%2,c:GM_COL[j%2]}))}
    const t=typ(),i=S.len,n=teamN(),sec=Math.max(5,Math.min(300,Math.round(+el("gms_sec").value||20)));
    const c={k:S.k,mode:S.mode,sec,roster,qs:qs.slice(0,300),title,teamsN:n,teams:Array.from({length:n},(_,j)=>({n:String(S.names[j]||"").trim()||GM_TN[j],c:GM_COL[j]}))};
-   if(t==="race")c.tg=GM_LEN.race[i];else if(t==="shoot")c.tg=GM_LEN.shoot[i]*3;else if(t==="tug")c.K=GM_LEN.tug[i];else{c.gw=GM_LEN.ball[i];c.K=4}
+   if(t==="race")c.tg=GM_LEN.race[i];else if(t==="shoot")c.tg=GM_LEN.shoot[i]*3;else if(t==="tug")c.K=GM_LEN.tug[i];else if(t==="ball"){c.gw=GM_LEN.ball[i];c.K=4}
    if(S.mode==="host"){o.remove();gmbStart(c);return}
    let k;if(live)k={id:H.a.classId,name:H.a.className};else{const x=cl.find(z=>z.id===el("gms_cl").value);if(!x){toast("Cô tạo lớp trước nhé (tab Lớp học).");el("gms_go").disabled=false;return}k={id:x.id,name:x.name}}
    c.guest=el("gms_g").checked;o.remove();await gmhCreate(c,k,live)}catch(e){alert(authErr(e));if($("gms_go"))$("gms_go").disabled=false}};
@@ -3652,10 +3669,10 @@ ACT.gmsetup=async d=>{if(GM.busy||GMB||GMH)return;GM.busy=true;toast("Đang chu�
 ACT.hgame=()=>{if(H)ACT.gmsetup({k:"car",live:1})};
 /* ---- chế độ B: cô điều khiển trên máy chiếu ---- */
 let GMB=null;
-function gmbStart(c){if(GMB||GMH)return;const g=gmMake(c),R=c.roster&&c.roster.length?c.roster:null,ind=!!R&&(g.type==="race"||g.type==="shoot");
+function gmbStart(c){if(GMB||GMH)return;const g=gmMake(c),R=c.roster&&c.roster.length?c.roster:null,ind=!!R&&(g.type==="race"||g.type==="shoot"||g.type==="pts");
  if(ind)R.forEach((s,i)=>gmAddEnt(g,"s"+i,s.n,s.c,i));else c.teams.forEach((t,i)=>gmAddEnt(g,"t"+i,t.n,t.c,i));
  if(R&&!ind){g.sz=[0,0];R.forEach(s=>g.sz[s.tm]++);g.sz=g.sz.map(x=>Math.max(1,x))}
- GMB={g,c,R,ind,once:g.type==="race"||g.type==="shoot",mk:new Map(),st:R?R.map(()=>({ok:0,no:0})):null,q:[],cur:null,rev:false,sel:new Set(),t0:0,n:0,tick:0,last:-1};window.__gmOpen=1;
+ GMB={g,c,R,ind,once:["race","shoot","pts","pen"].includes(g.type),rw:false,rc:null,mk:new Map(),st:R?R.map(()=>({ok:0,no:0,pt:0,gl:0})):null,q:[],cur:null,rev:false,sel:new Set(),t0:0,n:0,tick:0,last:-1};window.__gmOpen=1;
  const o=document.createElement("div");o.className="gmo"+(R?" ros":"");o.id="gmo";o.style.zIndex=95;o.innerHTML=`<div class="gh"><span class="t">${GM_GAMES[c.k].e} ${GM_GAMES[c.k].n}</span><span class="grow"></span><span id="gmtm" class="chip" style="background:#fff2;color:#fff;font-size:18px;display:none"></span><button class="sm ghb" data-act="gmmute">${gmMute?"🔇":"🔊"}</button><button class="sm ghr" data-act="gmbstop">■ Kết thúc</button><button class="sm ghr" data-act="gmbend">✕ Đóng</button></div><div class="gsc" id="gmbox"></div><div class="gct" id="gmctl"></div>`;
  document.body.appendChild(o);document.body.style.overflow="hidden";g.dom={box:$("gmbox")};gmBuild($("gmbox"),g);gmPaint(g,true);gmbNext();GMB.tick=setInterval(gmbTick,250);document.addEventListener("keydown",gmbKey,true)}
 function gmbNext(){const B=GMB;if(!B)return;if(!B.q.length){if(B.once&&B.n>0)return;let a=gmShuf(B.c.qs.map((_,i)=>i));if(a.length>1&&a[0]===B.last)a.push(a.shift());B.q=a}B.last=B.q.shift();B.cur=B.c.qs[B.last];B.rev=false;B.sel=new Set();B.mk=new Map();B.t0=Date.now();B.n++;gmbCtl()}
@@ -3666,23 +3683,33 @@ function gmbCtl(){const B=GMB;if(!B)return;const q=B.cur,e=$("gmctl");if(!e)retu
  e.innerHTML=qh+`
  <div class="gmtm">${B.c.teams.map((t,i)=>{const fi=(B.g.ents["t"+i]||{}).fin;return`<button style="--c:${t.c}" class="${B.sel.has(i)?"on":""}"${fi?" disabled":""} data-act="gmbt" data-i="${i}">${i+1}. ${esc(t.n)} ${fi?"🏁 về đích hạng "+fi:"đúng"}</button>`}).join("")}</div>
  <div class="row" style="margin-top:10px"><button class="ghb" data-act="gmbshow">👁 Hiện đáp án (Space)</button><button class="go" data-act="gmbok">✔ Chốt và câu tiếp (Enter)</button><span class="note" style="color:#cbd5e1">Phím 1–${B.c.teams.length}: chọn đội đúng</span></div>`;gmbTick()}
-function gmbTick(){const B=GMB;if(!B||B.g.over)return;const t=$("gmtm");if(!t)return;const sec=B.c.sec;if(!sec||B.rev){t.style.display="none";return}const rem=Math.max(0,sec-(Date.now()-B.t0)/1000);t.style.display="inline-block";t.textContent="⏱ "+Math.ceil(rem);t.style.color=rem<=5?"#fca5a5":"#fff";if(rem<=0){B.rev=true;gmBeep(300,.4,"square");gmbCtl()}}
+function gmbTick(){const B=GMB;if(!B||B.g.over||B.rw)return;const t=$("gmtm");if(!t)return;const sec=B.c.sec;if(!sec||B.rev){t.style.display="none";return}const rem=Math.max(0,sec-(Date.now()-B.t0)/1000);t.style.display="inline-block";t.textContent="⏱ "+Math.ceil(rem);t.style.color=rem<=5?"#fca5a5":"#fff";if(rem<=0){B.rev=true;gmBeep(300,.4,"square");gmbCtl()}}
 ACT.gmbshow=()=>{if(!GMB||GMB.g.over||GMB.rev)return;GMB.rev=true;gmbCtl()};
 ACT.gmbt=d=>{if(!GMB||GMB.g.over)return;const i=+d.i;if((GMB.g.ents["t"+i]||{}).fin)return;GMB.sel.has(i)?GMB.sel.delete(i):GMB.sel.add(i);gmbCtl()};
 ACT.gmbr=d=>{const B=GMB;if(!B||B.g.over||!B.R)return;const i=+d.i;if(B.ind&&(B.g.ents["s"+i]||{}).fin)return;if(B.mk.get(i)===d.v)B.mk.delete(i);else B.mk.set(i,d.v);gmbCtl()};
-ACT.gmbok=()=>{const B=GMB;if(!B||B.g.over)return;const g=B.g;let last=null;
- if(B.R){let any=false;[...B.mk.entries()].forEach(([i,v])=>{if(B.ind&&(g.ents["s"+i]||{}).fin)return;if(v==="ok"){any=true;B.st[i].ok++;const ev=gmHit(g,B.ind?"s"+i:"t"+B.R[i].tm);if(ev)last=ev}else B.st[i].no++});if(!any)gmSfx.bad()}
- else{if(!B.sel.size)gmSfx.bad();[...B.sel].forEach(i=>{const ev=gmHit(g,"t"+i);if(ev)last=ev})}
+ACT.gmbok=()=>{const B=GMB;if(!B||B.g.over||B.rw)return;const g=B.g,tk=GM_GAMES[B.c.k].t,rewT=tk==="pts"||tk==="pen",rq=[];let last=null;
+ if(B.R){let any=false;[...B.mk.entries()].forEach(([i,v])=>{if(B.ind&&(g.ents["s"+i]||{}).fin)return;if(v==="ok"){any=true;B.st[i].ok++;const eid=B.ind?"s"+i:"t"+B.R[i].tm,ev=gmHit(g,eid);if(ev)last=ev;if(rewT)rq.push({eid,i,name:B.R[i].n,col:B.R[i].c,tm:B.ind?-1:B.R[i].tm})}else B.st[i].no++});if(!any)gmSfx.bad()}
+ else{if(!B.sel.size)gmSfx.bad();[...B.sel].forEach(i=>{const ev=gmHit(g,"t"+i);if(ev)last=ev;if(rewT)rq.push({eid:"t"+i,i:-1,name:B.c.teams[i].n,col:B.c.teams[i].c,tm:i})})}
  if(last){g.ev=last;gmPaint(g);g.ev=null}
- if(!g.over&&B.once&&B.n>=B.c.qs.length)gmForceEnd(g);
- if(g.over){gmbFinish();return}gmbNext()};
-ACT.gmbstop=async()=>{const B=GMB;if(!B||B.g.over)return;if(!(await askYes("Kết thúc game ngay và xem kết quả?")))return;gmForceEnd(B.g);gmPaint(B.g,true);gmbFinish()};
-function gmbFinish(){const B=GMB;if(!B)return;const ctl=$("gmctl");if(ctl)ctl.innerHTML="";const box=$("gmbox");const rt=B.R?`<h3 style="margin:12px 0 0">Kết quả từng em</h3><div class="gmtb"><table class="qt"><tr><th>Em</th><th class="n">Đúng</th><th class="n">Sai</th></tr>${B.R.map((s,i)=>({s,t:B.st[i],f:B.ind?(B.g.ents["s"+i]||{}).fin||0:0})).sort((a,b)=>b.t.ok-a.t.ok||(a.f||1e9)-(b.f||1e9)||a.t.no-b.t.no).map(x=>`<tr><td>${x.f?"🏁 ":""}${esc(x.s.n)}</td><td class="n"><b>${x.t.ok}</b></td><td class="n">${x.t.no}</td></tr>`).join("")}</table></div>`:"";
+ gmbRewards(rq)};
+/* mỗi em/đội trả lời đúng được một lượt thưởng (ném phi tiêu, câu cá, rút quẻ, sút phạt), lần lượt từng lượt trên màn chiếu */
+function gmbRewards(rq){const B=GMB;if(!B)return;
+ const step=()=>{if(GMB!==B||B.g.over)return;const r=rq.shift();if(!r){B.rw=false;gmbAfter();return}
+  const host=$("gmo");if(!host)return;const ov=document.createElement("div");ov.className="gmrw";ov.id="gmrw";host.appendChild(ov);B.rw=true;
+  B.rc=gmRew(B.c.k,ov,{name:r.name,col:r.col},res=>{if(GMB!==B||B.g.over)return;
+   if(B.g.type==="pts"){gmAddPts(B.g,r.eid,res.pts||0);if(r.i>=0)B.st[r.i].pt+=res.pts||0}
+   else if(res.goal){gmGoal(B.g,r.tm);if(r.i>=0)B.st[r.i].gl++}
+   setTimeout(()=>{if(GMB!==B||B.g.over)return;ov.remove();B.rc=null;gmPaint(B.g);B.g.ev=null;setTimeout(step,rq.length?1300:900)},1500)})};
+ if(!rq.length){gmbAfter();return}step()}
+function gmbAfter(){const B=GMB;if(!B)return;const g=B.g;if(!g.over&&B.once&&B.n>=B.c.qs.length)gmForceEnd(g,true);if(g.over){gmbFinish();return}gmbNext()}
+ACT.gmbstop=async()=>{const B=GMB;if(!B||B.g.over)return;if(!(await askYes("Kết thúc game ngay và xem kết quả?")))return;if(GMB!==B||B.g.over)return;if(B.rc){B.rc.stop();B.rc=null}const ov=$("gmrw");if(ov)ov.remove();B.rw=false;gmForceEnd(B.g);gmPaint(B.g,true);gmbFinish()};
+function gmbFinish(){const B=GMB;if(!B)return;const ctl=$("gmctl");if(ctl)ctl.innerHTML="";const box=$("gmbox");const T=B.g.type,xh=T==="pts"?"Điểm":T==="pen"?"Bàn":"",xk=t=>T==="pts"?t.pt:T==="pen"?t.gl:0;
+ const rt=B.R?`<h3 style="margin:12px 0 0">Kết quả từng em</h3><div class="gmtb"><table class="qt"><tr><th>Em</th>${xh?`<th class="n">${xh}</th>`:""}<th class="n">Câu đúng</th><th class="n">Sai</th></tr>${B.R.map((s,i)=>({s,t:B.st[i],f:B.ind?(B.g.ents["s"+i]||{}).fin||0:0})).sort((a,b)=>xk(b.t)-xk(a.t)||b.t.ok-a.t.ok||(a.f||1e9)-(b.f||1e9)||a.t.no-b.t.no).map(x=>`<tr><td>${x.f?"🏁 ":""}${esc(x.s.n)}</td>${xh?`<td class="n"><b>${xk(x.t)}</b></td>`:""}<td class="n">${xh?x.t.ok:`<b>${x.t.ok}</b>`}</td><td class="n">${x.t.no}</td></tr>`).join("")}</table></div>`:"";
  if(box)box.insertAdjacentHTML("beforeend",gmEndHtml(B.g,rt+`<div class="row" style="justify-content:center;margin-top:12px"><button class="go" data-act="gmbagain">🔁 Chơi lại</button><button class="sec" style="color:#fff;border-color:#fff8" data-act="gmbend">Đóng</button></div>`))}
 ACT.gmbagain=()=>{const B=GMB;if(!B)return;const c=B.c;gmbClose();gmbStart(c)};
-function gmbKey(e){if(!GMB)return;if(/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||""))return;const k=e.key;let did=true;
+function gmbKey(e){if(!GMB||GMB.rw)return;if(/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||""))return;const k=e.key;let did=true;
  if(k===" ")ACT.gmbshow();else if(k==="Enter")ACT.gmbok();else if(/^[1-6]$/.test(k)&&!GMB.R&&+k<=GMB.c.teams.length)ACT.gmbt({i:+k-1});else did=false;if(did){e.preventDefault();e.stopPropagation()}}
-function gmbClose(){if(!GMB)return;clearInterval(GMB.tick);document.removeEventListener("keydown",gmbKey,true);const o=$("gmo");if(o)o.remove();GMB=null;gmOvEnd()}
+function gmbClose(){if(!GMB)return;if(GMB.rc)GMB.rc.stop();clearInterval(GMB.tick);document.removeEventListener("keydown",gmbKey,true);const o=$("gmo");if(o)o.remove();GMB=null;gmOvEnd()}
 ACT.gmbend=async()=>{if(!GMB)return;if(!GMB.g.over&&GMB.n>1&&!(await askYes("Đóng game? Kết quả trận này sẽ mất.")))return;gmbClose()};
 /* ---- chế độ A: phòng chơi, học sinh chơi trên máy mình ---- */
 let GMH=null,GMS=null;
@@ -3702,7 +3729,7 @@ function gmhRender(){const o=$("gmo");if(!o||!GMH)return;const q=GMH.q,gm=q.game
  if(q.status==="lobby"){o.innerHTML=gmhHead()+`<div class="gsc" style="display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;overflow:auto"><div style="width:min(720px,100%)"><div style="font-size:64px">${GM_GAMES[gm.k].e}</div><h1 style="margin:4px 0">Phòng chờ ${GM_GAMES[gm.k].n}</h1><p>Học sinh vào bằng link này${q.guest?" (không cần tài khoản)":""}, hoặc đăng nhập tài khoản lớp rồi bấm “Vào chơi”:</p>
   <div class="row" style="justify-content:center;flex-wrap:nowrap"><input readonly value="${esc(qLink(q.id))}" onclick="this.select()" style="font-size:16px"><button data-act="gmhcopy">Chép link</button></div>
   <h2 style="margin-top:16px">Đã vào phòng: <span id="gmn">0</span> em</h2><div id="gmpl" class="qchips"></div>
-  <p class="note" style="color:#cbd5e1">${gm.tn?`Hệ thống sẽ tự chia ${gm.tn} đội cân bằng khi cô bấm bắt đầu.`:"Mỗi em là một "+(gm.k==="car"?"xe":gm.k==="run"?"vận động viên":"máy bay")+" trên đường đua."} Mỗi em tự trả lời theo tốc độ của mình, đúng thì ${gm.k==="soc"?"đẩy bóng":gm.k==="tug"?"kéo dây":"tiến lên"}.</p>
+  <p class="note" style="color:#cbd5e1">${gm.tn?`Hệ thống sẽ tự chia ${gm.tn} đội cân bằng khi cô bấm bắt đầu.`:["dart","fish","luck"].includes(gm.k)?"Mỗi em chơi riêng và tự tích điểm.":"Mỗi em là một "+(gm.k==="car"?"xe":gm.k==="run"?"vận động viên":"máy bay")+" trên đường đua."} Mỗi em tự trả lời theo tốc độ của mình, đúng thì ${({soc:"được sút phạt",dart:"được ném phi tiêu",fish:"được quăng cần câu",luck:"được rút 3 quẻ",tug:"kéo dây"})[gm.k]||"tiến lên"}.</p>
   <button class="go big" data-act="gmhstart" style="font-size:22px;padding:12px 28px">▶ Bắt đầu chơi</button></div></div>`;gmhLobby();return}
  if(q.status==="end"){o.innerHTML=gmhHead()+`<div class="gsc" id="gmbox"></div>`;if(GMH.g)GMH.g.dom={box:$("gmbox")};gmhEndShow();return}
  o.innerHTML=gmhHead(`<button class="sm ghr" data-act="gmhstop">■ Kết thúc</button>`)+`<div class="gsc" id="gmbox"></div><div class="gct" id="gmctl" style="padding:6px 14px 10px"></div>`;GMH.g.dom={box:$("gmbox")};gmBuild($("gmbox"),GMH.g);gmPaint(GMH.g,true);gmhCtl()}
@@ -3717,28 +3744,33 @@ ACT.gmhstart=async()=>{const H2=GMH;if(!H2||H2.q.status!=="lobby")return;const q
  Object.values(H2.pl).forEach(p=>{H2.seen[p.id]=0});q.status="run";q.t0=Date.now();q.tm=H2.tm;q.gs=gmhGs();
  try{await DB.update("quizzes/"+q.id,{status:"run",t0:q.t0,tm:q.tm,gs:q.gs})}catch(e){q.status="lobby";alert("Chưa bắt đầu được: "+authErr(e));return}
  gmhRender();gmhPl(Object.values(H2.pl))};
-function gmhGs(){const g=GMH.g;if(!g)return null;const v={},n={};g.ord.forEach(id=>{if(g.type==="race"||g.type==="shoot"||id[0]==="t")v[id]=g.ents[id].v;if((g.type==="race"||g.type==="shoot")&&id[0]!=="t")n[id]=String(g.ents[id].n||"").slice(0,22)});const o={v,gl:g.goals.slice(),w:g.win==null?null:g.win},f={};g.ord.forEach(id=>{if(g.ents[id].fin)f[id]=g.ents[id].fin});if(Object.keys(f).length)o.f=f;if(Object.keys(n).length)o.n=n;if(g.type==="tug")o.d=+gmD(g).toFixed(2);else if(g.type==="ball")o.d=+(gmD(g)-g.base).toFixed(2);return o}
+function gmhGs(){const g=GMH.g;if(!g)return null;const v={},n={};g.ord.forEach(id=>{if(g.type==="race"||g.type==="shoot"||g.type==="pts"||id[0]==="t")v[id]=g.ents[id].v;if((g.type==="race"||g.type==="shoot"||g.type==="pts")&&!/^t\d$/.test(id))n[id]=String(g.ents[id].n||"").slice(0,22)});const o={v,gl:g.goals.slice(),w:g.win==null?null:g.win},f={};g.ord.forEach(id=>{if(g.ents[id].fin)f[id]=g.ents[id].fin});if(g.type==="pts"){o.p={};g.ord.forEach(id=>o.p[id]=g.ents[id].p||0)}if(Object.keys(f).length)o.f=f;if(Object.keys(n).length)o.n=n;if(g.type==="tug")o.d=+gmD(g).toFixed(2);else if(g.type==="ball")o.d=+(gmD(g)-g.base).toFixed(2);return o}
 function gmhPl(l){if(!GMH)return;const q=GMH.q;GMH.pl={};l.forEach(x=>{GMH.pl[x.id]=x});
  if(q.status==="lobby"){gmhLobby();return}if(q.status!=="run"||!GMH.g)return;const g=GMH.g,gm=q.game;let hit=false;
  for(const x of l){let eid=x.id;
   if(gm.tn){if(GMH.tm[x.id]==null){let m=0;GMH.sz.forEach((n,i)=>{if(n<GMH.sz[m])m=i});GMH.tm[x.id]=m;GMH.sz[m]++;g.sz=GMH.sz.slice();GMH.dirty=true}eid="t"+GMH.tm[x.id]}
   else{if(!g.ents[x.id])GMH.dirty=true;gmAddEnt(g,x.id,x.name||"?",gmCol(g.ord.length),-1)}
   const d=(x.ok||0)-(GMH.seen[x.id]||0);if(d>0){GMH.seen[x.id]=x.ok;for(let i=0;i<Math.min(d,4)&&!g.over;i++){gmHit(g,eid,x.lt||Date.now());hit=true}}}
+ if(g.type==="pts"){const np={};g.ord.forEach(id=>np[id]=0);for(const x of l){const eid=gm.tn?(GMH.tm[x.id]!=null?"t"+GMH.tm[x.id]:null):x.id;if(eid&&np[eid]!=null)np[eid]+=x.pt||0}
+  g.ord.forEach(id=>{const e=g.ents[id],pv=e.p||0;if(np[id]!==pv){if(np[id]>pv){g.ev={id,k:"pts",pts:np[id]-pv};e.t=Date.now()}e.p=np[id];hit=true;GMH.dirty=true}})}
+ else if(g.type==="pen"){const ng=[0,0];for(const x of l){const ti=GMH.tm[x.id];if(ti!=null&&ng[ti]!=null)ng[ti]+=x.gl||0}
+  [0,1].forEach(t=>{if(ng[t]>g.goals[t]){g.ev={id:"t"+t,k:"goal",t};g.ents["t"+t].t=Date.now()}if(ng[t]!==g.goals[t]){g.goals[t]=ng[t];hit=true;GMH.dirty=true}})}
  if(hit||GMH.dirty){gmPaint(g);g.ev=null}
- if(g.over||gmhAllDone()){gmForceEnd(g);gmPaint(g,true);gmhEnd();return}
+ if(g.over||gmhAllDone()){gmForceEnd(g,true);gmPaint(g,true);gmhEnd();return}
  if(hit||GMH.dirty){gmhCtl();GMH.dirty=true}else gmhCtl()}
 /* mỗi em xong khi: làm hết bộ câu hỏi, hoặc (đua/bắn) tự về đích; trận kết thúc khi mọi em đang online đều xong */
-function gmhDone(p){const q=GMH.q,gm=q.game,g=GMH.g,t=GM_GAMES[gm.k].t;if((p.n||0)>=q.qs.length)return true;
+function gmhDone(p){const q=GMH.q,gm=q.game,g=GMH.g,t=GM_GAMES[gm.k].t;if(t==="pts"||t==="pen")return(p.n||0)>=q.qs.length&&(p.cl||0)>=(p.ok||0);if((p.n||0)>=q.qs.length)return true;
  if(t==="race"||t==="shoot"){if(gm.tn){const ti=GMH.tm[p.id];return ti!=null&&!!(g.ents["t"+ti]||{}).fin}return(p.ok||0)>=gm.tg}return false}
 function gmhAllDone(){if(!GMH||!GMH.g||GMH.q.status!=="run")return false;const on=gmhOnline();return on.length>0&&on.every(gmhDone)}
-function gmhTick(){if(!GMH)return;const q=GMH.q,now=Date.now();if(q.status==="lobby")gmhLobby();else if(q.status==="run"){if(gmhAllDone()){gmForceEnd(GMH.g);gmPaint(GMH.g,true);gmhEnd();return}gmhCtl();if(GMH.dirty&&now-GMH.pubAt>=1500){GMH.pubAt=now;GMH.dirty=false;q.gs=gmhGs();q.tm=GMH.tm;DB.update("quizzes/"+q.id,{gs:q.gs,tm:q.tm}).catch(()=>{})}}}
-function gmhRows(){const q=GMH.q,gm=q.game;return Object.values(GMH.pl).map(p=>({id:p.id,n:p.name||"?",ok:p.ok||0,k:p.n||0,team:gm.tn&&GMH.tm[p.id]!=null?GMH.tm[p.id]:-1,fin:!gm.tn&&GMH.g&&GMH.g.ents[p.id]?GMH.g.ents[p.id].fin||0:0})).sort((a,b)=>b.ok-a.ok||(a.fin||1e9)-(b.fin||1e9)||a.k-b.k||a.n.localeCompare(b.n))}
+function gmhTick(){if(!GMH)return;const q=GMH.q,now=Date.now();if(q.status==="lobby")gmhLobby();else if(q.status==="run"){if(gmhAllDone()){gmForceEnd(GMH.g,true);gmPaint(GMH.g,true);gmhEnd();return}gmhCtl();if(GMH.dirty&&now-GMH.pubAt>=1500){GMH.pubAt=now;GMH.dirty=false;q.gs=gmhGs();q.tm=GMH.tm;DB.update("quizzes/"+q.id,{gs:q.gs,tm:q.tm}).catch(()=>{})}}}
+function gmhRows(){const q=GMH.q,gm=q.game;return Object.values(GMH.pl).map(p=>({id:p.id,n:p.name||"?",ok:p.ok||0,pt:p.pt||0,gl:p.gl||0,k:p.n||0,team:gm.tn&&GMH.tm[p.id]!=null?GMH.tm[p.id]:-1,fin:!gm.tn&&GMH.g&&GMH.g.ents[p.id]?GMH.g.ents[p.id].fin||0:0})).sort((a,b)=>gmhSc(b)-gmhSc(a)||b.ok-a.ok||(a.fin||1e9)-(b.fin||1e9)||a.k-b.k||a.n.localeCompare(b.n))}
+const gmhSc=r=>{const t=GM_GAMES[GMH.q.game.k].t;return t==="pts"?r.pt:t==="pen"?r.gl:0};
 async function gmhEnd(){if(!GMH||GMH.q.status==="end")return;const q=GMH.q,g=GMH.g,rows=gmhRows();q.status="end";q.ended=Date.now();q.np=rows.length;q.gs=gmhGs();q.tm=GMH.tm;
- q.final=rows.slice(0,100).map(r=>({id:r.id,n:r.n,s:r.ok,k:r.team}));q.win=gmWinName(g);
- try{await DB.update("quizzes/"+q.id,{status:"end",ended:q.ended,np:q.np,gs:q.gs,tm:q.tm,final:q.final,win:q.win})}catch(e){toast("Chưa lưu được kết quả: "+authErr(e))}
+ const tt=GM_GAMES[q.game.k].t;q.final=rows.slice(0,100).map(r=>({id:r.id,n:r.n,s:tt==="pts"?r.pt:tt==="pen"?r.gl:r.ok,o:r.ok,k:r.team}));q.win=gmWinName(g);q.wl=g.lead?1:0;
+ try{await DB.update("quizzes/"+q.id,{status:"end",ended:q.ended,np:q.np,gs:q.gs,tm:q.tm,final:q.final,win:q.win,wl:q.wl})}catch(e){toast("Chưa lưu được kết quả: "+authErr(e))}
  if(GMH.live&&H){H.gq=null;hostPush()}gmhRender()}
-function gmhEndShow(){const box=$("gmbox");if(!box||!GMH||!GMH.g)return;const g=GMH.g,gm=GMH.q.game,rows=gmhRows();gmBuild(box,g);gmPaint(g,true);
- const tbl=`<div class="gmtb"><table class="qt"><tr><th>Hạng</th><th>Học sinh</th>${gm.tn?"<th>Đội</th>":""}<th class="n">Câu đúng</th><th class="n">Đã trả lời</th></tr>${rows.slice(0,40).map((r,i)=>`<tr><td>${medal(i+1)}</td><td>${r.fin?"🏁 ":""}${esc(r.n)}</td>${gm.tn?`<td>${r.team>=0?esc(gm.names[r.team]||GM_TN[r.team]):"–"}</td>`:""}<td class="n"><b>${r.ok}</b></td><td class="n">${r.k}</td></tr>`).join("")||'<tr><td colspan="5">Chưa có học sinh nào tham gia.</td></tr>'}</table></div>`;
+function gmhEndShow(){const box=$("gmbox");if(!box||!GMH||!GMH.g)return;const g=GMH.g,gm=GMH.q.game,rows=gmhRows(),tt=GM_GAMES[gm.k].t,xh=tt==="pts"?"Điểm":tt==="pen"?"Bàn":"";gmBuild(box,g);gmPaint(g,true);
+ const tbl=`<div class="gmtb"><table class="qt"><tr><th>Hạng</th><th>Học sinh</th>${gm.tn?"<th>Đội</th>":""}${xh?`<th class="n">${xh}</th>`:""}<th class="n">Câu đúng</th><th class="n">Đã trả lời</th></tr>${rows.slice(0,40).map((r,i)=>`<tr><td>${medal(i+1)}</td><td>${r.fin?"🏁 ":""}${esc(r.n)}</td>${gm.tn?`<td>${r.team>=0?esc(gm.names[r.team]||GM_TN[r.team]):"–"}</td>`:""}${xh?`<td class="n"><b>${gmhSc(r)}</b></td>`:""}<td class="n">${xh?r.ok:`<b>${r.ok}</b>`}</td><td class="n">${r.k}</td></tr>`).join("")||'<tr><td colspan="5">Chưa có học sinh nào tham gia.</td></tr>'}</table></div>`;
  box.insertAdjacentHTML("beforeend",gmEndHtml(g,`<h3 style="margin:12px 0 0">Kết quả từng em</h3>${tbl}<div class="row" style="justify-content:center;margin-top:10px"><button class="sec" style="color:#fff;border-color:#fff8" data-act="gmhclose">Đóng</button></div>`))}
 ACT.gmhstop=async()=>{if(!GMH||GMH.q.status!=="run")return;if(await askYes("Kết thúc game ngay và xem kết quả?")){gmForceEnd(GMH.g);if(GMH.g)gmPaint(GMH.g,true);gmhEnd()}};
 ACT.gmhclose=async()=>{const H2=GMH;if(!H2)return;if(H2.q.status==="run"&&!(await askYes("Thoát? Game đang chơi sẽ kết thúc.")))return;if(H2.q.status!=="end"){try{await DB.update("quizzes/"+H2.q.id,{status:"end",ended:Date.now()})}catch(e){}}
@@ -3747,7 +3779,7 @@ ACT.gmhclose=async()=>{const H2=GMH;if(!H2)return;if(H2.q.status==="run"&&!(awai
 async function gmJoin(q){if(GMS||QS)return;if(q.status==="end"){alert("Game này đã kết thúc rồi em nhé.");if(ME&&ME.role==="guest")guestHome();return}
  if(qKicked(q)){alert("Cô đã mời em ra khỏi game này.");return}
  let old=null;try{old=await DB.get(`quizzes/${q.id}/pl/${UID}`)}catch(e){}
- const doc={...(old||{}),name:ME.name,ok:(old&&old.ok)||0,n:(old&&old.n)||0,ms:(old&&old.ms)||0,hb:Date.now()};if(ME.role==="guest")doc.g=1;delete doc.id;
+ const doc={...(old||{}),name:ME.name,ok:(old&&old.ok)||0,n:(old&&old.n)||0,ms:(old&&old.ms)||0,pt:(old&&old.pt)||0,gl:(old&&old.gl)||0,cl:(old&&old.cl)||0,hb:Date.now()};if(ME.role==="guest")doc.g=1;delete doc.id;
  await DB.set(`quizzes/${q.id}/pl/${UID}`,doc);
  GMS={q,doc,ph:"",pos:(doc.n||0),ord:gmOrd(q.id,UID,q.qs.length),t0:0,fb:null,fbT:0,tick:0,hb:0,unsub:null};window.__gmOpen=1;
  const o=document.createElement("div");o.className="gmstu";o.id="gms";o.style.zIndex=96;document.body.appendChild(o);document.body.style.overflow="hidden";
@@ -3760,8 +3792,9 @@ function gmsOnQuiz(d){if(!GMS)return;if(!d){toast("Cô đã đóng phòng chơi.
 const gmsTeam=()=>{const q=GMS.q;return q.game.tn&&q.tm?q.tm[UID]:null};
 function gmsFinished(){const S=GMS,q=S.q,gm=q.game,t=GM_GAMES[gm.k].t;if(t!=="race"&&t!=="shoot")return false;if(gm.tn){const ti=gmsTeam(),v=(q.gs&&q.gs.v)||{};return ti!=null&&(v["t"+ti]||0)>=(gm.tg||10)}return(S.doc.ok||0)>=(gm.tg||10)}
 const gmsDone=()=>GMS&&(GMS.doc.n>=GMS.q.qs.length||gmsFinished());
-function gmsAsk(){const q=GMS.q;if(q.game.tn&&gmsTeam()==null){GMS.ph="team";gmsRender();return}if(gmsDone()){GMS.ph="done";gmsRender();return}GMS.ph="q";GMS.t0=Date.now();gmsRender()}
-function gmsStop(){if(!GMS)return;clearInterval(GMS.tick);clearInterval(GMS.hb);if(GMS.unsub)GMS.unsub();const o=$("gms");if(o)o.remove();GMS=null;gmOvEnd()}
+const gmsPending=()=>{const t=GM_GAMES[GMS.q.game.k].t;return(t==="pts"||t==="pen")&&(GMS.doc.cl||0)<(GMS.doc.ok||0)};
+function gmsAsk(){const q=GMS.q;if(q.game.tn&&gmsTeam()==null){GMS.ph="team";gmsRender();return}if(gmsPending()){GMS.ph="rw";gmsRender();return}if(gmsDone()){GMS.ph="done";gmsRender();return}GMS.ph="q";GMS.t0=Date.now();gmsRender()}
+function gmsStop(){if(!GMS)return;if(GMS.rwc)GMS.rwc.stop();clearInterval(GMS.tick);clearInterval(GMS.hb);if(GMS.unsub)GMS.unsub();const o=$("gms");if(o)o.remove();GMS=null;gmOvEnd()}
 ACT.gmsexit=()=>{if(!GMS)return;const g=ME&&ME.role==="guest";gmsStop();if(g)guestHome()};
 function gmsTick(){const S=GMS;if(!S||S.q.status!=="run")return;if(S.ph==="q"){const sec=S.q.game.sec||20,rem=Math.max(0,sec-(Date.now()-S.t0)/1000),t=$("gmstm"),b=$("gmsbar");if(t){t.textContent=Math.ceil(rem);t.style.color=rem<=5?"#fca5a5":"#fff"}if(b)b.style.width=(rem/sec*100)+"%";if(rem<=0)gmsAnswer(null)}
  else if(S.ph==="fb"&&Date.now()>=S.fbT)gmsNext()}
@@ -3770,9 +3803,17 @@ function gmsAnswer(v){const S=GMS;if(!S||S.ph!=="q"||S.q.status!=="run")return;c
  DB.update(`quizzes/${q.id}/pl/${UID}`,{n:d.n,ms:d.ms,ok:d.ok||0,lt:d.lt||0,hb:d.hb}).catch(e=>toast("Chưa gửi được đáp án: "+authErr(e)));ok?gmBeep(700,.12,"triangle"):gmBeep(200,.2,"sawtooth");gmsRender()}
 ACT.gmpick=d=>gmsAnswer(+d.i);ACT.gmsend=()=>{const i=$("gmsans");if(i&&i.value.trim())gmsAnswer(i.value.trim());else toast("Em nhập đáp án trước nhé.")};
 ACT.gmsnext=()=>{if(GMS&&GMS.ph==="fb")gmsNext()};
-function gmsNext(){const S=GMS;if(!S||S.ph!=="fb")return;S.pos++;if(gmsDone()){S.ph="done";S.fb=null;gmsRender();return}S.ph="q";S.t0=Date.now();S.fb=null;gmsRender()}
+function gmsRwDone(res){const S=GMS;if(!S||S.ph!=="rw")return;const d=S.doc,q=S.q;d.cl=(d.cl||0)+1;if(q.game.k==="soc"){if(res.goal)d.gl=(d.gl||0)+1}else d.pt=(d.pt||0)+(res.pts||0);d.hb=Date.now();
+ DB.update(`quizzes/${q.id}/pl/${UID}`,{cl:d.cl,pt:d.pt||0,gl:d.gl||0,hb:d.hb}).catch(e=>toast("Chưa gửi được phần thưởng: "+authErr(e)));
+ setTimeout(()=>{if(GMS!==S||S.ph!=="rw")return;S.rwc=null;if(gmsPending()){gmsRender();return}if(gmsDone()){S.ph="done";gmsRender();return}S.ph="q";S.t0=Date.now();S.fb=null;gmsRender()},1700)}
+function gmsNext(){const S=GMS;if(!S||S.ph!=="fb")return;S.pos++;if(gmsPending()){S.ph="rw";S.fb=null;gmsRender();return}if(gmsDone()){S.ph="done";S.fb=null;gmsRender();return}S.ph="q";S.t0=Date.now();S.fb=null;gmsRender()}
 function gmsBoard(){const S=GMS;if(!S)return;if(S.ph==="done"){gmsRender();return}const e=$("gmsprog");if(e)e.innerHTML=gmsProg()}
 function gmsProg(){const S=GMS,q=S.q,gm=q.game,gs=q.gs||{},v=gs.v||{},ti=gmsTeam(),my=S.doc.ok||0,k=gm.k;let vis="",txt="";
+ if(k==="dart"||k==="fish"||k==="luck"){const P=gs.p||{},nm=gs.n||{},mp=S.doc.pt||0,line=`em đúng <b>${my}</b> câu · được <b>${mp}</b> điểm`;
+  if(!gm.tn){const all=Object.keys(P).filter(id=>id!==UID).map(id=>({id,p:P[id]||0,n:nm[id]||"?"})),mv=Math.max(mp,P[UID]||0),rank=all.filter(x=>x.p>mv).length+1,tot=all.length+1,top=[...all,{id:UID,p:mv,n:"Em"}].sort((a,b)=>b.p-a.p||(a.id===UID?-1:1)).slice(0,3);
+   return`<div class="gmmini"><div class="mr">Em đang xếp hạng <b>${rank}/${tot}</b> · ${line}</div><div class="mt">${top.map((x,i)=>`${["🥇","🥈","🥉"][i]} ${x.id===UID?"<b>Em</b>":esc(x.n)} ${x.p}`).join(" · ")}</div></div>`}
+  return`<div class="gmmini">${[...Array(gm.tn).keys()].map(i=>`<div class="mr" style="color:${GM_COL[i]}">${i===ti?"▶ ":""}<b>${esc(gm.names[i]||GM_TN[i])}</b>: ${P["t"+i]||0} điểm · ${v["t"+i]||0} câu đúng</div>`).join("")}<div class="mr">${line}</div></div>`}
+ if(k==="soc"){const gl=gs.gl||[0,0];return`<div class="gmmini"><div class="tg"><span class="tn" style="color:${GM_COL[0]}">${esc(gm.names[0]||GM_TN[0])}${ti===0?" (đội em)":""}</span><span class="tn" style="color:${GM_COL[1]}">${esc(gm.names[1]||GM_TN[1])}${ti===1?" (đội em)":""}</span></div><div class="mr" style="font-size:1.6em">⚽ <b>${gl[0]} – ${gl[1]}</b></div><div class="mr">Em đúng <b>${my}</b> câu · em ghi <b>${S.doc.gl||0}</b> bàn</div></div>`}
  if((k==="car"||k==="run"||k==="jet")&&!gm.tn){const tg=gm.tg||10,em=k==="car"?"🏎️":k==="run"?"🏃":"✈️",nm=gs.n||{},mv=Math.min(tg,Math.max(my,v[UID]||0)),all=Object.keys(v).filter(id=>id!==UID).map(id=>({id,v:v[id]||0,n:nm[id]||"?"})),rank=(gs.f&&gs.f[UID])||all.filter(x=>x.v>mv).length+1,tot=all.length+1,pm=Math.min(100,mv/tg*100);
   const top=[...all,{id:UID,v:mv,n:"Em"}].sort((a,b)=>b.v-a.v||(a.id===UID?-1:1)).slice(0,3);
   vis=`<div class="gmmini"><div class="tk">${all.map((x,i)=>{const p=Math.min(100,x.v/tg*100);return`<i class="dt" style="left:${p}%;transform:translate(-${p}%,-50%);background:${gmCol(i+1)}" title="${esc(x.n)}: ${x.v}"></i>`}).join("")}<b class="me" style="left:${pm}%;transform:translate(-${pm}%,-50%)">${em}</b><u class="fl"></u></div><div class="mr">Em đang xếp hạng <b>${rank}/${tot}</b> · <b>${mv}/${tg}</b> câu đúng</div><div class="mt">${top.map((x,i)=>`${["🥇","🥈","🥉"][i]} ${x.id===UID?"<b>Em</b>":esc(x.n)} ${x.v}`).join(" · ")}</div></div>`;return vis}
@@ -3780,11 +3821,12 @@ function gmsProg(){const S=GMS,q=S.q,gm=q.game,gs=q.gs||{},v=gs.v||{},ti=gmsTeam
   vis=`<div class="gmmini">${ids.map(i=>{const x=Math.min(tg,v["t"+i]||0),p=x/tg*100;return`<div class="tr${i===ti?" my":""}"><span class="tn" style="color:${GM_COL[i]}">${esc(gm.names[i]||GM_TN[i])}</span><div class="tk2"><i style="width:${p}%;background:${GM_COL[i]}"></i><b style="left:${p}%;transform:translate(-${p}%,-50%)">${em}</b></div><b class="tv">${x}</b></div>`}).join("")}<div class="mr">${ti!=null?"Đội em: <b>"+esc(gm.names[ti]||GM_TN[ti])+"</b> · ":""}em tự trả lời đúng <b>${my}</b> câu · mục tiêu ${tg} câu/đội</div></div>`;return vis}
  const a=v.t0||0,b=v.t1||0,gl=gs.gl||[0,0],K=gm.K||8,p=Math.max(-1,Math.min(1,(gs.d||0)/K)),x=50+p*44;
  vis=`<div class="gmmini"><div class="tg"><span class="tn" style="color:${GM_COL[0]}">${esc(gm.names[0]||GM_TN[0])}${ti===0?" (đội em)":""}</span><span class="tn" style="color:${GM_COL[1]}">${esc(gm.names[1]||GM_TN[1])}${ti===1?" (đội em)":""}</span></div><div class="tk3 ${k}"><i class="mid"></i><b class="bl" style="left:${x}%">${k==="soc"?"⚽":"🚩"}</b></div><div class="mr">${k==="soc"?`Tỉ số <b>${gl[0]}–${gl[1]}</b> · `:""}${esc(gm.names[0]||GM_TN[0])} <b>${a}</b> câu · ${esc(gm.names[1]||GM_TN[1])} <b>${b}</b> câu · em đúng <b>${my}</b></div></div>`;return vis}
-function gmsRender(){const S=GMS,o=$("gms");if(!o||!S)return;const q=S.q,gm=q.game,ti=gmsTeam(),tn=ti!=null?gm.names[ti]||GM_TN[ti]:"";
- const top=`<div class="gp"><b>${GM_GAMES[gm.k].e} ${esc(q.title)}</b><span class="grow"></span>${tn?`<span class="chip" style="background:${GM_COL[ti]};color:#fff;font-weight:700">${esc(tn)}</span>`:""}<span class="chip" style="background:#fff2;color:#fff">✓ ${S.doc.ok||0}</span><button class="sm" style="background:#7f1d1d;color:#fecaca;border:1px solid #fecaca" data-act="gmsexit">Thoát</button></div>`;
- if(S.ph==="end"||q.status==="end"){const fin=q.final||[],idx=fin.findIndex(f=>f.id===UID);o.innerHTML=top+`<div class="gq" style="text-align:center"><div style="font-size:64px">🏁</div><h1 style="margin:0">${q.win?esc(q.win)+" thắng!":"Kết thúc!"}</h1><h2>${idx>=0?`Em xếp hạng ${medal(idx+1)}/${fin.length} · ${S.doc.ok||0} câu đúng`:`Em trả lời đúng ${S.doc.ok||0} câu`}</h2><div style="width:min(520px,100%);margin:0 auto">${lbHtml(fin.slice(0,10).map((f,i)=>({id:f.id,name:f.n+(f.k>=0&&gm.names[f.k]?" ("+gm.names[f.k]+")":""),score:f.s,rank:i+1})),UID)}</div><div class="row" style="justify-content:center;margin:16px 0"><button data-act="gmsexit">Thoát</button></div></div>`;return}
+function gmsRender(){const S=GMS,o=$("gms");if(!o||!S)return;const q=S.q,gm=q.game,ti=gmsTeam(),tn=ti!=null?gm.names[ti]||GM_TN[ti]:"",tk=GM_GAMES[gm.k].t;if(S.rwc&&S.ph!=="rw"){S.rwc.stop();S.rwc=null}
+ const top=`<div class="gp"><b>${GM_GAMES[gm.k].e} ${esc(q.title)}</b><span class="grow"></span>${tn?`<span class="chip" style="background:${GM_COL[ti]};color:#fff;font-weight:700">${esc(tn)}</span>`:""}<span class="chip" style="background:#fff2;color:#fff">✓ ${S.doc.ok||0}</span>${tk==="pts"?`<span class="chip" style="background:#fbbf24;color:#451a03;font-weight:800">⭐ ${S.doc.pt||0}</span>`:tk==="pen"?`<span class="chip" style="background:#fbbf24;color:#451a03;font-weight:800">⚽ ${S.doc.gl||0}</span>`:""}<button class="sm" style="background:#7f1d1d;color:#fecaca;border:1px solid #fecaca" data-act="gmsexit">Thoát</button></div>`;
+ if(S.ph==="end"||q.status==="end"){const fin=q.final||[],idx=fin.findIndex(f=>f.id===UID);o.innerHTML=top+`<div class="gq" style="text-align:center"><div style="font-size:64px">🏁</div><h1 style="margin:0">${q.win?esc(q.win)+(q.wl?" dẫn đầu!":" thắng!"):"Kết thúc!"}</h1><h2>${idx>=0?`Em xếp hạng ${medal(idx+1)}/${fin.length} · ${S.doc.ok||0} câu đúng`:`Em trả lời đúng ${S.doc.ok||0} câu`}${tk==="pts"?` · ${S.doc.pt||0} điểm`:tk==="pen"?` · ${S.doc.gl||0} bàn`:""}</h2><div style="width:min(520px,100%);margin:0 auto">${lbHtml(fin.slice(0,10).map((f,i)=>({id:f.id,name:f.n+(f.k>=0&&gm.names[f.k]?" ("+gm.names[f.k]+")":""),score:f.s,rank:i+1})),UID)}</div><div class="row" style="justify-content:center;margin:16px 0"><button data-act="gmsexit">Thoát</button></div></div>`;return}
  if(S.ph===""||q.status==="lobby"){o.innerHTML=top+`<div class="gq" style="text-align:center;margin-top:8vh"><div style="font-size:64px">${GM_GAMES[gm.k].e}</div><h1>Em đã vào phòng!</h1><p>Chờ cô bấm bắt đầu nhé…</p><p class="note" style="color:#cbd5e1">Tên của em: <b>${esc(ME.name)}</b></p></div>`;return}
  if(S.ph==="team"){o.innerHTML=top+`<div class="gq" style="text-align:center;margin-top:8vh"><div style="font-size:56px">👥</div><h2>Đang chia đội cho em…</h2></div>`;return}
+ if(S.ph==="rw"){o.innerHTML=top+`<div class="gq"><div id="gmsrw"></div></div>`;S.rwc=gmRew(gm.k,$("gmsrw"),{name:ME.name,col:ti!=null?GM_COL[ti]:"#fbbf24"},res=>gmsRwDone(res));return}
  if(S.ph==="done"){const fin=gmsFinished(),f=((q.gs&&q.gs.f)||{})[gm.tn&&ti!=null?"t"+ti:UID];o.innerHTML=top+`<div class="gq" style="text-align:center"><div id="gmsprog" style="margin:4px 0 12px">${gmsProg()}</div><div style="font-size:64px">${fin?"🏁":"✅"}</div><h2 style="margin:6px 0">${fin?(gm.tn?"Đội em đã về đích":"Em đã về đích")+(f?" · hạng "+medal(f):"")+"!":"Em đã làm hết bộ câu hỏi!"}</h2><p style="font-size:1.1em">Em trả lời đúng <b>${S.doc.ok||0}</b>/${q.qs.length} câu.</p><p class="note" style="color:#cbd5e1">Em đợi các bạn khác hoàn thành hoặc cô kết thúc game nhé…</p></div>`;return}
  const cur=S.ph==="fb"?S.fb.cur:q.qs[S.ord[S.pos%S.ord.length]];
  if(S.ph==="fb"){const f=S.fb;o.innerHTML=top+`<div class="gq"><div id="gmsprog" style="margin:4px 0 8px">${gmsProg()}</div><div class="qq">${esc(cur.q)}</div>${cur.f?gmFigHtml(cur.f):""}<div class="fb ${f.ok?"ok":"no"}">${f.ok?"✓ Đúng rồi!":f.timeout?"⏰ Hết giờ rồi":"✗ Chưa đúng"}${f.ok?"":`<div style="font-size:.75em;margin-top:6px">Đáp án đúng: ${esc(gmAns(cur))}${cur.e?`<br>${esc(cur.e)}`:""}</div>`}</div><div class="row" style="justify-content:center;margin-top:10px"><button data-act="gmsnext">Tiếp ▶</button></div></div>`;return}
@@ -3795,6 +3837,116 @@ function gmsRender(){const S=GMS,o=$("gms");if(!o||!S)return;const q=S.q,gm=q.ga
 function gmLive(d){const e=$("gmb"),id=d&&d.on&&d.gq&&d.gq.id;if(!id){if(e)e.remove();return}if(GMS&&GMS.q.id===id){if(e)e.remove();return}
  if(!e){const b=document.createElement("div");b.id="gmb";b.style.cssText="position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:60;background:#7c3aed;color:#fff;border-radius:14px;padding:10px 16px;box-shadow:0 6px 24px #0008;display:flex;gap:12px;align-items:center;font-size:16px";b.innerHTML=`<span style="font-size:26px">🏁</span><b>Cô mở game thi đua!</b><button class="go" data-act="joinquiz" data-id="${esc(id)}">▶ Vào chơi</button>`;document.body.appendChild(b);toast("🏁 Cô vừa mở game thi đua! Bấm “Vào chơi” nhé.");gmBeep(880,.2)}
  else{const bt=e.querySelector("[data-act=joinquiz]");if(bt)bt.dataset.id=id}}
+/* ===== Phần 4: trò chơi thưởng sau mỗi câu đúng: ném phi tiêu, câu cá, rút quẻ, sút phạt ===== */
+/* gmRew(kind, khung, {name,col}, xong({pts?,goal?})) → bộ điều khiển (dùng để kiểm thử) */
+(function(){const s=document.createElement("style");s.textContent=`
+.gmp{display:flex;flex-direction:column;gap:4px;height:100%;padding:8px;background:#0f172a}
+.gmp .pr{flex:1;min-height:0;max-height:64px;display:flex;align-items:center;gap:8px;border-radius:10px;padding:0 10px;background:#ffffff0d;border-left:6px solid var(--c)}
+.gmp .pr.pop{animation:gmpop .7s}@keyframes gmpop{0%{transform:scale(1);background:#fbbf2455}40%{transform:scale(1.03)}100%{transform:scale(1)}}
+.gmp .rk{width:26px;font-weight:900;color:#fcd34d;font-size:clamp(14px,2.6vh,24px);text-align:center}
+.gmp .nm{width:min(18vw,200px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:clamp(12px,2.4vh,22px);color:var(--c)}
+.gmp .bar{flex:1;height:46%;background:#ffffff14;border-radius:8px;overflow:hidden}.gmp .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--c),#fcd34d);transition:width .9s cubic-bezier(.3,.8,.3,1);border-radius:8px}
+.gmp .pt{width:54px;text-align:right;font-size:clamp(16px,3.2vh,30px);font-weight:900;color:#fff}.gmp .ok{width:46px;font-size:clamp(11px,2vh,17px);color:#86efac;font-weight:700}.gmp .pr.win{background:#fbbf2433}
+.gmpn{display:flex;align-items:stretch;height:100%;background:linear-gradient(#14532d,#166534);padding:10px;gap:10px}
+.gmpn .tm{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border:4px solid var(--c);border-radius:18px;background:#0006}
+.gmpn .tm b{color:var(--c);font-size:clamp(16px,3.6vh,34px)}.gmpn .tm em{font-style:normal;font-size:clamp(50px,16vh,150px);font-weight:900;line-height:1;color:#fff}.gmpn .ok{color:#86efac;font-weight:700;font-size:clamp(12px,2.4vh,20px)}
+.gmpn .mid{flex:.7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;color:#d1fae5;position:relative}.gmpn .bl{font-size:clamp(40px,10vh,90px)}.gmpn .bl.pop{animation:gmpop2 .8s}@keyframes gmpop2{0%{transform:scale(1) rotate(0)}40%{transform:scale(1.5) rotate(180deg)}100%{transform:scale(1) rotate(360deg)}}
+.gmpn .banner{font-size:clamp(16px,3.4vh,32px);font-weight:900;color:#fde68a;opacity:0;min-height:1.3em}.gmpn .banner.on{animation:gmban 2.2s}@keyframes gmban{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.15)}80%{opacity:1}100%{opacity:0}}
+.gmo .gh{position:relative;z-index:8}
+.gmrw{position:absolute;inset:0;z-index:7;background:#020617d9;display:flex;align-items:center;justify-content:center;padding:10px;overflow:auto}
+.gmrw .rw{max-width:min(680px,94vw)}
+.rw{width:100%;max-width:470px;margin:0 auto;background:#111c33;color:#fff;border:2px solid #334155;border-radius:18px;padding:12px 14px;text-align:center;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.rw .rwt{font-size:clamp(17px,3vh,26px);font-weight:800;margin-bottom:2px}.rw .rwh{font-size:14px;color:#cbd5e1;margin:2px 0 6px}
+.rw svg{width:100%;height:auto;max-height:52vh;display:block;margin:0 auto;touch-action:none}
+.rw .pwr{position:relative;height:26px;background:#1e293b;border-radius:13px;overflow:hidden;margin:8px 0;border:2px solid #475569}
+.rw .pwr u{position:absolute;top:0;bottom:0;left:62%;width:18%;background:#22c55e66;border-left:2px solid #4ade80;border-right:2px solid #4ade80}.rw .pwr i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#fbbf24,#f97316)}
+.rw .pwr.off{opacity:.35}.rw .rwr{min-height:1.6em;font-size:clamp(18px,3.4vh,30px);font-weight:900;color:#fde68a;margin-top:6px}
+.rw button.rwb{font-size:18px;padding:10px 22px}
+.rw .fpond{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.rw .fz{position:relative;height:clamp(70px,15vh,120px);border-radius:14px;border:3px solid #38bdf8;background:linear-gradient(#0369a1,#0c4a6e);overflow:hidden;cursor:pointer;color:#fff;padding:0;font-size:inherit}
+.rw .fz:hover{border-color:#fde68a}.rw .fz.cast{border-color:#fde68a;box-shadow:0 0 0 3px #fde68a66}
+.rw .fz .ff{position:absolute;top:34%;left:6%;animation:gmswim var(--sp,5s) ease-in-out infinite alternate}@keyframes gmswim{to{left:62%}}
+.rw .fz .fv{position:absolute;right:6px;top:4px;background:#fbbf24;color:#451a03;font-weight:900;border-radius:12px;padding:1px 9px;font-size:clamp(14px,2.4vh,22px);min-width:2ch;transition:transform .2s}.rw .fz .fv.ch{transform:scale(1.35)}
+.rw .fz .zn{position:absolute;left:8px;bottom:3px;font-size:12px;color:#bae6fd}
+.rw .fz .bob{position:absolute;left:46%;top:48%;font-size:22px;animation:gmbob .9s ease-in}@keyframes gmbob{0%{top:-30%;opacity:0}70%{top:48%;opacity:1}100%{top:48%}}
+.rw .lcs{display:flex;gap:10px;justify-content:center;margin:10px 0;flex-wrap:wrap}
+.rw .lc{width:clamp(84px,22vw,128px);height:clamp(112px,30vw,170px);border-radius:14px;border:3px solid #fcd34d;background:linear-gradient(160deg,#7c3aed,#be185d);color:#fff;font-size:clamp(14px,2.6vh,20px);font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0;transition:transform .5s;transform-style:preserve-3d}
+.rw .lc .em{font-size:clamp(34px,8vh,58px)}.rw .lc.on{background:linear-gradient(160deg,#fef3c7,#fcd34d);color:#78350f;cursor:default;animation:gmflip .6s}.rw .lc.on b{font-size:clamp(34px,8vh,60px);line-height:1}@keyframes gmflip{0%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}
+`;document.head.appendChild(s)})();
+const GM_RWN={dart:"🎯 được ném phi tiêu!",fish:"🎣 được quăng cần câu!",luck:"🎴 được rút quẻ may mắn!",soc:"⚽ được sút phạt!"};
+let gmRewRnd=()=>Math.random();
+function gmRew(kind,box,o,done){const f=({dart:gmRewDart,fish:gmRewFish,luck:gmRewLuck,soc:gmRewPen})[kind];if(!f){done({pts:0});return null}const c=f(box,o||{},res=>{c.done=true;done(res)});window.__gmRew=c;return c}
+/* thanh lực chạy qua lại; chốt bằng bấm nút, phím cách/Enter */
+function gmPower(el,onStop){const bar=el.querySelector("i"),t0=performance.now();let run=false,raf=0,v=0,key=null;
+ const val=t=>{const x=((t-t0)/950)%2;return x<1?x:2-x};
+ const loop=t=>{if(!run)return;v=val(t);bar.style.width=(v*100)+"%";raf=requestAnimationFrame(loop)};
+ const api={get v(){return v},start(){if(run)return;run=true;el.classList.remove("off");key=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();e.stopPropagation();api.stop()}};document.addEventListener("keydown",key,true);raf=requestAnimationFrame(loop)},
+  stop(p){if(!run&&p==null)return;run=false;cancelAnimationFrame(raf);if(key){document.removeEventListener("keydown",key,true);key=null}if(p!=null){v=p;bar.style.width=(p*100)+"%"}el.classList.add("off");onStop(v)},
+  kill(){run=false;cancelAnimationFrame(raf);if(key){document.removeEventListener("keydown",key,true);key=null}},get run(){return run}};el.classList.add("off");return api}
+const gmSvgPt=(svg,e)=>{const r=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal;return[(e.clientX-r.left)/r.width*vb.width,(e.clientY-r.top)/r.height*vb.height]};
+const gmJit=(w)=>(gmRewRnd()-.5)*2*w;
+
+/* ---- 1. NÉM PHI TIÊU ---- */
+function gmRewDart(box,o,done){const R=140,cx=150,cy=150;let aim=null,phase="aim",ended=false;
+ box.innerHTML=`<div class="rw"><div class="rwt">${esc(o.name||"")} ${GM_RWN.dart}</div><p class="rwh" id="rwh">① Chạm vào bảng để chọn hướng ném. ② Bấm “Ném”, rồi bấm lại (hoặc phím cách) đúng lúc thanh lực nằm trong <b style="color:#4ade80">vùng xanh</b>.</p>
+ <svg viewBox="0 0 300 300" id="rwsv"><circle cx="150" cy="150" r="146" fill="#0f172a" stroke="#64748b" stroke-width="4"/><circle cx="150" cy="150" r="140" fill="#334155"/><circle cx="150" cy="150" r="95" fill="#1d4ed8"/><circle cx="150" cy="150" r="55" fill="#dc2626"/><circle cx="150" cy="150" r="22" fill="#fbbf24"/>
+ <g font-size="14" font-weight="800" text-anchor="middle" fill="#fff"><text x="150" y="26">7</text><text x="150" y="68">8</text><text x="150" y="108">9</text><text x="150" y="156" fill="#451a03" font-size="16">10</text></g>
+ <g id="rwx" style="display:none" stroke="#fff" stroke-width="2.5" fill="none"><circle r="11"/><path d="M-18 0H-5M5 0H18M0-18V-5M0 5V18"/></g><g id="rwd" style="display:none"><path d="M0 0L-2.5 -14h5z" transform="rotate(180)" fill="#e5e7eb"/><rect x="-2" y="0" width="4" height="22" fill="#fbbf24"/><path d="M-9 30L0 14L9 30L0 24z" fill="${o.col||"#ef4444"}"/></g></svg>
+ <div class="pwr" id="rwp"><u></u><i></i></div><div class="row" style="justify-content:center"><button class="rwb" id="rwgo">🎯 Ném</button></div><div class="rwr" id="rwr"></div></div>`;
+ const sv=box.querySelector("#rwsv"),X=box.querySelector("#rwx"),D=box.querySelector("#rwd"),go=box.querySelector("#rwgo"),res=box.querySelector("#rwr"),h=box.querySelector("#rwh");
+ const setAim=(x,y)=>{aim=[Math.max(5,Math.min(295,x)),Math.max(5,Math.min(295,y))];X.style.display="";X.setAttribute("transform",`translate(${aim[0]} ${aim[1]})`)};
+ let down=false;sv.addEventListener("pointerdown",e=>{if(phase!=="aim")return;down=true;setAim(...gmSvgPt(sv,e))});sv.addEventListener("pointermove",e=>{if(down&&phase==="aim")setAim(...gmSvgPt(sv,e))});window.addEventListener("pointerup",()=>{down=false});
+ const pw=gmPower(box.querySelector("#rwp"),p=>{phase="fly";go.disabled=true;const err=p-.7,lx=aim[0]+gmJit(7+55*Math.abs(err)),ly=aim[1]-err*200+gmJit(7+25*Math.abs(err));
+  D.style.display="";D.style.transition="none";D.style.transform="translate(150px,340px) scale(1.8)";void D.getBoundingClientRect();D.style.transition="transform .55s cubic-bezier(.2,.7,.3,1)";D.style.transform=`translate(${lx}px,${ly}px) scale(1)`;gmBeep(260,.15,"square");
+  setTimeout(()=>{if(ended)return;const d=Math.hypot(lx-cx,ly-cy),pts=d<=22?10:d<=55?9:d<=95?8:d<=R?7:0;res.textContent=pts?`🎯 ${pts} điểm!`:"Trượt bảng… 0 điểm";gmBeep(pts>=9?880:pts?600:200,.25,pts?"triangle":"sawtooth");phase="end";done({pts,x:lx,y:ly,p})},620)});
+ go.onclick=()=>{if(phase==="aim"){if(!aim){h.textContent="Em chạm vào bảng để chọn hướng ném trước nhé.";return}phase="power";go.textContent="✋ Chốt lực!";h.textContent="Bấm lại đúng lúc thanh lực nằm trong vùng xanh!";pw.start()}else if(phase==="power")pw.stop()};
+ return{kind:"dart",aim:(x,y)=>setAim(x,y),fire:p=>{if(!aim)setAim(150,150);phase="power";pw.start();pw.stop(p)},stop(){ended=true;pw.kill()},get phase(){return phase}}}
+
+/* ---- 2. CÂU CÁ ---- */
+function gmRewFish(box,o,done){const Z=4,V=[3,4,5,6,7,8,9,10],vals=Array.from({length:Z},()=>V[Math.floor(gmRewRnd()*V.length)]),tms=[];let picked=false,ended=false;
+ box.innerHTML=`<div class="rw"><div class="rwt">${esc(o.name||"")} ${GM_RWN.fish}</div><p class="rwh">Chọn <b>một vùng nước</b> để quăng cần. Số điểm của cá ở mỗi vùng thay đổi liên tục — cá càng to càng nhiều điểm!</p>
+ <div class="fpond">${vals.map((v,i)=>`<button class="fz" data-z="${i}"><span class="ff" style="--sp:${(3.5+i*.9).toFixed(1)}s;font-size:${18+v*3}px">🐟</span><span class="fv">${v}</span><span class="zn">Vùng ${i+1}</span></button>`).join("")}</div><div class="rwr" id="rwr"></div></div>`;
+ const zs=[...box.querySelectorAll(".fz")],res=box.querySelector("#rwr");
+ const upd=(i)=>{if(ended||picked)return;vals[i]=V[Math.floor(gmRewRnd()*V.length)];const z=zs[i];z.querySelector(".fv").textContent=vals[i];z.querySelector(".ff").style.fontSize=(18+vals[i]*3)+"px";z.querySelector(".fv").classList.add("ch");setTimeout(()=>z.querySelector(".fv")&&z.querySelector(".fv").classList.remove("ch"),200);tms[i]=setTimeout(()=>upd(i),650+gmRewRnd()*900)};
+ zs.forEach((z,i)=>{tms[i]=setTimeout(()=>upd(i),400+i*230)});
+ const cast=(i,fixed)=>{if(picked||ended)return;picked=true;tms.forEach(clearTimeout);const z=zs[i];z.classList.add("cast");z.insertAdjacentHTML("beforeend",'<span class="bob">🔴</span>');gmBeep(300,.12,"sine");res.textContent="…cá đang cắn câu";
+  setTimeout(()=>{if(ended)return;const pts=fixed!=null?fixed:vals[i];res.textContent=`🐟 Câu được cá ${pts} điểm!`;gmBeep(660+pts*30,.3,"triangle");done({pts,zone:i})},950)};
+ zs.forEach((z,i)=>z.onclick=()=>cast(i));
+ return{kind:"fish",vals,pick:(i,fixed)=>cast(i,fixed),stop(){ended=true;tms.forEach(clearTimeout)}}}
+
+/* ---- 3. RÚT QUẺ MAY MẮN ---- */
+function gmRewLuck(box,o,done){const P=[7,8,9,10],got=[];let ended=false;const forced=[];
+ box.innerHTML=`<div class="rw"><div class="rwt">${esc(o.name||"")} ${GM_RWN.luck}</div><p class="rwh">Chạm vào từng quẻ để rút. Mỗi quẻ được 7, 8, 9 hoặc 10 điểm.</p>
+ <div class="lcs">${[0,1,2].map(i=>`<button class="lc" data-c="${i}"><span class="em">🎴</span>Quẻ ${i+1}</button>`).join("")}</div><div class="rwr" id="rwr"></div></div>`;
+ const cs=[...box.querySelectorAll(".lc")],res=box.querySelector("#rwr");
+ const flip=i=>{if(ended||got[i]!=null)return;const v=forced[i]!=null?forced[i]:P[Math.floor(gmRewRnd()*4)];got[i]=v;const c=cs[i];c.classList.add("on");c.innerHTML=`<b>${v}</b><span>điểm</span>`;gmBeep(520+v*40,.2,"triangle");
+  const n=got.filter(x=>x!=null).length,sum=got.reduce((s,x)=>s+(x||0),0);res.textContent=n<3?`Đã rút ${n}/3 quẻ · ${sum} điểm`:`🍀 Tổng ${sum} điểm!`;
+  if(n===3)setTimeout(()=>{if(!ended)done({pts:sum,cards:got.slice()})},500)};
+ cs.forEach((c,i)=>c.onclick=()=>flip(i));
+ return{kind:"luck",force:a=>{a.forEach((v,i)=>forced[i]=v)},pick:i=>flip(i),got,stop(){ended=true}}}
+
+/* ---- 4. SÚT PHẠT ---- */
+function gmRewPen(box,o,done){let aim=null,phase="aim",ended=false;const col=o.col||"#ef4444";
+ box.innerHTML=`<div class="rw"><div class="rwt">${esc(o.name||"")} ${GM_RWN.soc}</div><p class="rwh" id="rwh">① Chạm vào khung thành để chọn hướng sút. ② Bấm “Sút”, rồi bấm lại đúng lúc thanh lực nằm trong <b style="color:#4ade80">vùng xanh</b> (yếu thì thủ môn bắt được, mạnh quá thì bay ra ngoài).</p>
+ <svg viewBox="0 0 360 240" id="rwsv"><rect width="360" height="240" fill="#166534"/><rect x="0" y="170" width="360" height="70" fill="#15803d"/>
+ <g stroke="#ffffff55" stroke-width="1"><path d="M60 40V170M90 40V170M120 40V170M150 40V170M180 40V170M210 40V170M240 40V170M270 40V170M300 40V170M60 70H300M60 100H300M60 130H300"/></g>
+ <path d="M54 172V36H306V172" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
+ <g id="rwk" style="transition:transform .45s cubic-bezier(.3,.8,.3,1);transform:translate(180px,130px)"><text font-size="46" text-anchor="middle" dominant-baseline="middle">🧤</text><text y="30" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">Thủ môn</text></g>
+ <g id="rwx" style="display:none" stroke="#fde68a" stroke-width="3" fill="none"><circle r="12"/><path d="M-20 0H-6M6 0H20M0-20V-6M0 6V20"/></g>
+ <text id="rwb" x="180" y="214" font-size="30" text-anchor="middle" style="transition:all .55s cubic-bezier(.2,.7,.3,1)">⚽</text></svg>
+ <div class="pwr" id="rwp"><u></u><i></i></div><div class="row" style="justify-content:center"><button class="rwb" id="rwgo">⚽ Sút</button></div><div class="rwr" id="rwr"></div></div>`;
+ const sv=box.querySelector("#rwsv"),X=box.querySelector("#rwx"),K=box.querySelector("#rwk"),B=box.querySelector("#rwb"),go=box.querySelector("#rwgo"),res=box.querySelector("#rwr"),h=box.querySelector("#rwh");
+ const setAim=(x,y)=>{aim=[Math.max(40,Math.min(320,x)),Math.max(25,Math.min(190,y))];X.style.display="";X.setAttribute("transform",`translate(${aim[0]} ${aim[1]})`)};
+ let down=false;sv.addEventListener("pointerdown",e=>{if(phase!=="aim")return;down=true;setAim(...gmSvgPt(sv,e))});sv.addEventListener("pointermove",e=>{if(down&&phase==="aim")setAim(...gmSvgPt(sv,e))});window.addEventListener("pointerup",()=>{down=false});
+ const kick=p=>{phase="fly";go.disabled=true;const err=p-.7,tx=aim[0]+gmJit(5+45*Math.abs(err)),ty0=aim[1]-err*150+gmJit(5+15*Math.abs(err)),ty=p>.92?ty0-90:ty0;
+  const col3=tx<140?0:tx<220?1:2,dive=Math.floor(gmRewRnd()*3),kx=[110,180,250][dive],ky=dive===1?120:140;
+  K.style.transform=`translate(${kx}px,${ky}px) rotate(${dive===0?-35:dive===2?35:0}deg)`;
+  B.setAttribute("style","transition:all .55s cubic-bezier(.2,.7,.3,1)");B.setAttribute("x",tx);B.setAttribute("y",ty);B.setAttribute("font-size",18);gmBeep(240,.15,"square");
+  const inFrame=tx>=60&&tx<=300&&ty>=40&&ty<=172,saved=p<.4||(inFrame&&dive===col3&&ty>75);
+  setTimeout(()=>{if(ended)return;const goal=inFrame&&!saved;res.textContent=goal?"⚽ VÀO!!! Ghi bàn!":!inFrame?"Sút ra ngoài…":"🧤 Thủ môn cản phá!";gmBeep(goal?880:220,.3,goal?"triangle":"sawtooth");phase="end";done({goal,pts:0,p})},700)};
+ const pw=gmPower(box.querySelector("#rwp"),kick);
+ go.onclick=()=>{if(phase==="aim"){if(!aim){h.textContent="Em chạm vào khung thành để chọn hướng sút trước nhé.";return}phase="power";go.textContent="✋ Chốt lực!";h.textContent="Bấm lại đúng lúc thanh lực nằm trong vùng xanh!";pw.start()}else if(phase==="power")pw.stop()};
+ return{kind:"soc",aim:(x,y)=>setAim(x,y),fire:p=>{if(!aim)setAim(180,100);phase="power";pw.start();pw.stop(p)},stop(){ended=true;pw.kill()},get phase(){return phase}}}
 /* ===== Kiểm tra trực tiếp (online): giáo viên giao đề, học sinh làm bài, tự chấm, gửi email phụ huynh ===== */
 (function(){const s=document.createElement("style");s.textContent=`
 .txo{position:fixed;inset:0;z-index:97;background:var(--bg);color:var(--tx);overflow:auto;-webkit-overflow-scrolling:touch}
