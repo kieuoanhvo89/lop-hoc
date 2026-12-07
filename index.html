@@ -1484,7 +1484,7 @@ ACT.tback=viewLogin;
 ACT.tsign2=async()=>{const n=$("sn").value.trim(),e=$("se").value.trim().toLowerCase(),p=$("spw").value;if(!n||!e.includes("@")||p.length<6){$("smsg").textContent="Nhập đủ họ tên, email, mật khẩu (≥ 6 ký tự).";return}
  $("sgo").disabled=true;SIGNUP_BUSY=true;try{const uid=await DB.signUp(e,p);UID=uid;ME={id:uid,role:"teacher",name:n,teacherId:uid,classIds:[],createdAt:Date.now()};ME.email=e;await DB.set("users/"+uid,ME);SIGNUP_BUSY=false;boot({uid,email:e,verified:await DB.isVerified()})}
  catch(er){SIGNUP_BUSY=false;$("smsg").textContent=authErr(er);$("sgo").disabled=false}};
-ACT.logout=async()=>{stopPlayer(true);stopQS();stopChat();await DB.signOut()};
+ACT.logout=async()=>{stopPlayer(true);stopQS();stopChat();try{if(VC&&VC.role==="s")DB.del(`vroom/${VC.cid}/p/${UID}`).catch(()=>{});vcCleanup();vcWatchStop()}catch(e){}await DB.signOut()};
 const GL=new URLSearchParams(location.search).get("live");let GLDONE=false;
 const liveLink=aid=>location.href.split("?")[0].split("#")[0]+"?live="+aid+(UID&&ME&&ME.role==="teacher"?"&t="+UID:"");
 function viewGuest(){$("app").innerHTML=`<div class="wrap narrow"><div style="text-align:center">${logoImg().replace('<img','<img style="width:92px;height:92px;border-radius:50%"')}<h1>${GQ?"Vào thi đấu Quiz":"Vào học trực tiếp"}</h1><p class="sub">${esc(BRAND&&BRAND.n||"")}</p></div>
@@ -2301,7 +2301,7 @@ function qsRender(){const o=$("qs");if(!o||!QS)return;const q=QS.q,d=QS.doc,me=q
  const inp=$("qsans");if(inp){inp.onkeydown=e=>{if(e.key==="Enter")ACT.qsend()};inp.focus()};if(rev)qsBoard();qsTick()}
 
 /* ===== Giáo viên ===== */
-function teacherShell(){if(INBOXQ)T.tab="game";pingOpener();setTimeout(()=>usageSync(false),6000);$("app").innerHTML=`<div class="top">${logoImg()}<b>${esc(ME.name)}</b><div class="tabs" id="tabs"></div><span class="grow"></span><button class="sm sec" id="licb" data-act="upgrade"></button><button class="sec sm" data-act="feedback" title="Góp ý / báo lỗi">💬</button><button class="sec sm" data-act="logout">Đăng xuất</button></div><div id="licbar"></div><div class="wrap" id="tv"></div>`;licChip();tabs();showTab(T.tab);watchChat()}
+function teacherShell(){if(INBOXQ)T.tab="game";pingOpener();setTimeout(()=>usageSync(false),6000);$("app").innerHTML=`<div class="top">${logoImg()}<b>${esc(ME.name)}</b><div class="tabs" id="tabs"></div><span class="grow"></span><button class="sm" style="background:#0d9488" data-act="vcopen" title="Dạy học qua video ngay trong Lớp học, không giới hạn thời gian">🎥 Lớp video</button><button class="sm sec" id="licb" data-act="upgrade"></button><button class="sec sm" data-act="feedback" title="Góp ý / báo lỗi">💬</button><button class="sec sm" data-act="logout">Đăng xuất</button></div><div id="licbar"></div><div class="wrap" id="tv"></div>`;licChip();tabs();showTab(T.tab);watchChat()}
 function tabs(){const t=[["lop","Lớp học"],["bai","Bài giảng"],["bt","📝 Bài tập in"],["kt","📝 Kiểm tra online"],["giao","Bài đã giao"],["game","🏁 Game thi đua"],["bao","Báo cáo"],["dd","📋 Điểm danh"],["tl","📚 Tài liệu"],["chat","💬 Trò chuyện"]];if(IS_ADMIN)t.push(["quan","⚙ Quản trị"]);$("tabs").innerHTML=t.map(x=>`<button class="${T.tab===x[0]?"on":""}" data-act="tab" data-t="${x[0]}">${x[1]}</button>`).join("");chatTick()}
 ACT.tab=d=>{T.tab=d.t;T.cid=null;tabs();showTab(d.t)};
 /* ===== Trò chuyện (cô ↔ từng em) và nhóm làm nhiệm vụ có thời hạn ===== */
@@ -2646,7 +2646,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1796646400";
+const BUILD="1796651609";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
@@ -2675,7 +2675,7 @@ function licChip(){const b=$("licb");if(!b)return;const s=licState(),bar=$("licb
   bar.innerHTML=h}
  b.className="sm "+(s.ok?(s.plan==="trial"&&s.left<=7?"":"sec"):"red");
  b.textContent=!s.ok?"🔒 Hết hạn – Nâng cấp":s.plan==="free"?"✔ Miễn phí vĩnh viễn":s.plan==="trial"?"⏳ Dùng thử còn "+s.left+" ngày":"✔ "+PLAN_NAME[s.plan]+" đến "+fmtDay(s.until)}
-const LOCKED=["newclass","addst","saveinbox","upl","duplesson","assign","assignLive","golive","quizsetup","gmsetup","hgame","rptall"];
+const LOCKED=["vcopen","lessongame","newclass","addst","saveinbox","upl","duplesson","assign","assignLive","golive","quizsetup","gmsetup","hgame","rptall"];
 function lockActs(){LOCKED.forEach(n=>{const f=ACT[n];if(f&&!f.__l){ACT[n]=function(d,b){if(!needLic())return;return f.call(this,d,b)};ACT[n].__l=1}})}
 
 /* ---------- Nâng cấp ---------- */
@@ -3012,7 +3012,7 @@ async function showDetail(a,sname,r){let L;try{L=await loadLesson(a.lessonId)}ca
  <div style="overflow:auto"><table><tr><th>#</th><th>Slide</th><th class="n">Thời gian</th><th>Học</th><th class="n">Lần thử</th><th>Kết quả</th><th class="n">Điểm</th></tr>${tr}</table></div>`)}
 
 /* ===== Học sinh ===== */
-async function studentShell(){$("app").innerHTML=`<div class="top">${logoImg()}<b>${esc(ME.name)}</b><span class="grow"></span><button class="sm" data-act="chatopen" id="chbtn">💬 Trò chuyện <span class="cbd" id="chbd" style="display:none"></span></button><button class="sec sm" data-act="chpw">Đổi mật khẩu</button><button class="sec sm" data-act="logout">Đăng xuất</button></div><div class="wrap" style="padding-bottom:0" id="nt"></div><div class="wrap" style="padding-bottom:0" id="qzb"></div><div class="wrap" id="sv"><p class="note">Đang tải…</p></div>`;watchNotices();watchQuizzes();watchChat();studentHome();if(GQ&&!GQDONE){GQDONE=true;ACT.joinquiz({id:GQ})}else if(GL&&!GLDONE){GLDONE=true;ACT.joinlive({id:GL})}}
+async function studentShell(){vcWatch();$("app").innerHTML=`<div class="top">${logoImg()}<b>${esc(ME.name)}</b><span class="grow"></span><button class="sm" data-act="chatopen" id="chbtn">💬 Trò chuyện <span class="cbd" id="chbd" style="display:none"></span></button><button class="sec sm" data-act="chpw">Đổi mật khẩu</button><button class="sec sm" data-act="logout">Đăng xuất</button></div><div class="wrap" style="padding-bottom:0" id="nt"></div><div class="wrap" style="padding-bottom:0" id="qzb"></div><div class="wrap" id="sv"><p class="note">Đang tải…</p></div>`;watchNotices();watchQuizzes();watchChat();studentHome();if(GQ&&!GQDONE){GQDONE=true;ACT.joinquiz({id:GQ})}else if(GL&&!GLDONE){GLDONE=true;ACT.joinlive({id:GL})}}
 ACT.chpw=async()=>{const p=prompt("Mật khẩu mới (ít nhất 6 ký tự):");if(!p)return;try{await DB.changePw(p);try{await DB.update("users/"+UID,{pw:p})}catch(x){}toast("Đã đổi mật khẩu.")}catch(e){alert(String(e.code||"").includes("requires-recent-login")?"Em đăng xuất, đăng nhập lại rồi đổi mật khẩu nhé.":authErr(e))}};
 async function studentHome(){const v=$("sv");if(!v)return;const cids=ME.classIds||[];if(!cids.length){v.innerHTML=ME.dupOf?'<div class="panel"><b>Tài khoản này đã được cô gộp.</b><p class="note">Em đăng xuất rồi đăng nhập bằng tên đăng nhập <b>'+esc(ME.dupUser||"(hỏi cô)")+'</b> (mật khẩu của tài khoản đó) nhé.</p></div>':'<div class="panel"><b>Em chưa được xếp vào lớp nào.</b><p class="note">Em nhờ cô xếp lớp cho em nhé.</p></div>';return}
  let as=[];for(const c of cids)as=as.concat((await DB.list("assignments",[["classId","==",c]])).filter(a=>!a.quizOnly));as.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));{const ab=as.find(x=>x.blogo||x.brand);if(ab)setBrand(ab.brand,ab.blogo)}
@@ -3967,6 +3967,210 @@ function gmRewPen(box,o,done){let aim=null,phase="aim",ended=false;const col=o.c
  const pw=gmPower(box.querySelector("#rwp"),kick);
  go.onclick=()=>{if(phase==="aim"){if(!aim){h.textContent="Em chạm vào khung thành để chọn hướng sút trước nhé.";return}phase="power";go.textContent="✋ Chốt lực!";h.textContent="Bấm lại đúng lúc thanh lực nằm trong vùng xanh!";pw.start()}else if(phase==="power")pw.stop()};
  return{kind:"soc",aim:(x,y)=>setAim(x,y),fire:p=>{if(!aim)setAim(180,100);phase="power";pw.start();pw.stop(p)},stop(){ended=true;pw.kill()},get phase(){return phase}}}
+/* ===== Phần 5: Lớp video trực tiếp (WebRTC, cô là trung tâm) =====
+   Cô nối riêng với từng em: em thấy và nghe cô; cô thấy tất cả các em; em nào được cô cho nói thì cả lớp nghe
+   (máy cô trộn tiếng, mỗi em nhận bản trộn không có chính tiếng mình nên không bị vọng).
+   Tín hiệu bắt tay đi qua Firestore: vroom/{lớp} (+ sig, p). Hình và tiếng đi thẳng giữa các máy (hoặc qua máy trung chuyển TURN). */
+(function(){const s=document.createElement("style");s.textContent=`
+.vcd{position:fixed;right:12px;bottom:12px;z-index:80;width:min(372px,94vw);max-height:86vh;display:flex;flex-direction:column;background:#0f172a;color:#fff;border:2px solid #14b8a6;border-radius:16px;box-shadow:0 10px 36px #0009;overflow:hidden;font-size:14px}
+.vcd.big{inset:8px;width:auto;max-height:none;right:8px;bottom:8px;left:8px;top:8px}
+.vcd.min .vcb,.vcd.min .vcg,.vcd.min .vcm,.vcd.min .vcs{display:none}
+.vch{display:flex;align-items:center;gap:6px;padding:7px 10px;background:#134e4a;cursor:move;user-select:none}
+.vch b{font-size:14px}.vch button,.vcb button,.vcs button,.vct button{background:#ffffff1f;color:#fff;border:0;border-radius:8px;padding:5px 9px;font-size:13px;cursor:pointer;width:auto}
+.vch button:hover,.vcb button:hover,.vcs button:hover,.vct button:hover{background:#ffffff3a}
+.vcb{display:flex;gap:5px;flex-wrap:wrap;padding:7px 8px;background:#0b1220}.vcb button.on{background:#dc2626}.vcb button.ok{background:#16a34a}
+.vcg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:7px;overflow:auto;flex:1;min-height:0}
+.vcd.big .vcg{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.vct{position:relative;background:#1e293b;border-radius:10px;overflow:hidden;aspect-ratio:4/3;border:2px solid transparent}
+.vct video{width:100%;height:100%;object-fit:cover;background:#0b1220;display:block}.vct.me video{transform:scaleX(-1)}
+.vct .vn{position:absolute;left:5px;bottom:4px;background:#000a;border-radius:6px;padding:1px 6px;font-size:12px;max-width:85%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vct .vb{position:absolute;right:4px;top:3px;font-size:16px;text-shadow:0 0 3px #000}
+.vct .vta{position:absolute;right:3px;bottom:3px;display:flex;gap:3px}.vct .vta button{padding:2px 6px;font-size:12px;background:#000a}.vct .vta button.on{background:#16a34a}
+.vct.hand{border-color:#fbbf24;animation:vchand 1s infinite alternate}@keyframes vchand{to{box-shadow:0 0 0 3px #fbbf2466}}
+.vct.talk{border-color:#22c55e}.vct.bad{opacity:.55}.vct .vx{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:12px;text-align:center;padding:6px;background:#0b1220cc}.vct.bad .vx,.vct.wait .vx{display:flex}
+.vcm{padding:5px 10px;font-size:12px;color:#99f6e4;background:#0b1220}
+.vcs{display:flex;flex-direction:column;gap:6px;padding:7px}.vcs .main{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/10}.vcs .main video{width:100%;height:100%;object-fit:contain;background:#000}
+.vcs .selfv{position:absolute;right:6px;bottom:6px;width:84px;aspect-ratio:4/3;border-radius:8px;border:2px solid #fff6;object-fit:cover;transform:scaleX(-1);background:#0b1220}
+.vcs .cap{position:absolute;left:6px;top:6px;background:#000a;border-radius:6px;padding:2px 8px;font-size:12px}
+.vcs .row2{display:flex;gap:5px;flex-wrap:wrap}.vcs .row2 button.on{background:#dc2626}.vcs .row2 button.ok{background:#16a34a}
+#vcfab{position:fixed;left:12px;bottom:12px;z-index:79;display:none;background:#0d9488;color:#fff;border:0;border-radius:30px;padding:11px 18px;font-size:15px;font-weight:700;box-shadow:0 6px 22px #0007;cursor:pointer;width:auto;animation:vcpulse 1.6s infinite}@keyframes vcpulse{50%{box-shadow:0 0 0 8px #14b8a655}}
+`;document.head.appendChild(s)})();
+const VC_ICE=[{urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302","stun:stun.cloudflare.com:3478"]}];
+let VC=null;const VW={rooms:{},unsub:[]};
+window.__vc=()=>VC;
+const vcQ=(sel,r)=>(r||document).querySelector(sel);
+async function vcMedia(stu){let st=null,err="";const au={echoCancellation:true,noiseSuppression:true,autoGainControl:true},vd=stu?{width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:20}}:{width:{ideal:640},height:{ideal:360},frameRate:{ideal:24,max:30}};
+ try{st=await navigator.mediaDevices.getUserMedia({audio:au,video:vd})}catch(e){err=e.name||"lỗi"}
+ if(!st){try{st=await navigator.mediaDevices.getUserMedia({audio:au});err+=" (không có camera)"}catch(e){}}
+ return{st,err}}
+function vcRates(){const V=VC;if(!V||V.role!=="t")return;const n=Math.max(1,Object.keys(V.peers).length),br=Math.round(Math.max(120e3,Math.min(600e3,2.4e6/n)));
+ Object.values(V.peers).forEach(P=>{try{const sd=P.vTr&&P.vTr.sender;if(!sd||!sd.track)return;const p=sd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=V.scr?Math.min(900e3,br*2):br;sd.setParameters(p).catch(()=>{})}catch(e){}})}
+function vcSend(to,sid,k,d){const V=VC;if(!V)return;return DB.set(`vroom/${V.cid}/sig/${nid()}`,{from:UID,to,sid,k,d:JSON.stringify(d),t:Date.now()}).catch(()=>{})}
+/* gom các ứng viên đường truyền ICE gửi một lần cho đỡ tốn lượt ghi */
+function vcIce(pc,to,sid){let q=[],tm=0;const fl=()=>{clearTimeout(tm);tm=0;if(q.length){vcSend(to,sid,"ice",q);q=[]}};
+ pc.onicecandidate=e=>{if(e.candidate){q.push(e.candidate.toJSON());if(!tm)tm=setTimeout(fl,180)}else fl()};return fl}
+async function vcAddIce(P,list){for(const c of list){try{if(P.pc.remoteDescription)await P.pc.addIceCandidate(c);else P.iq.push(c)}catch(e){}}}
+async function vcFlushIce(P){const q=P.iq.splice(0);for(const c of q){try{await P.pc.addIceCandidate(c)}catch(e){}}}
+const vcIsTalk=(V,uid)=>!!V&&(V.room.open||(V.room.stage||[]).includes(uid));
+/* ---------- phía cô ---------- */
+async function vcHostStart(cid,cname,turn){if(VC)return;
+ if(!navigator.mediaDevices||!window.RTCPeerConnection){alert("Trình duyệt này chưa hỗ trợ video. Cô dùng Chrome hoặc Edge nhé.");return}
+ toast("Đang bật camera và micro…");const m=await vcMedia(false);
+ if(!m.st){alert("Chưa bật được micro/camera ("+m.err+"). Cô bấm biểu tượng ổ khóa cạnh thanh địa chỉ, cho phép Micro và Camera rồi thử lại.");return}
+ const AC=window.AudioContext||window.webkitAudioContext,ctx=new AC();try{await ctx.resume()}catch(e){}
+ const ice=VC_ICE.concat((turn||[]).filter(x=>x&&x.urls));
+ const V=VC={role:"t",cid,cname,ice,ctx,st:m.st,aT:m.st.getAudioTracks()[0]||null,vT:m.st.getVideoTracks()[0]||null,peers:{},room:{stage:[],open:false,kick:[],on:true},micOn:true,camOn:true,scr:null,big:false,un:[],noCam:!m.st.getVideoTracks().length,t0:Date.now()};
+ V.micG=ctx.createGain();if(V.aT)ctx.createMediaStreamSource(new MediaStream([V.aT])).connect(V.micG);
+ try{for(const w of[["to"],["from"]]){const o=await DB.list(`vroom/${cid}/sig`,[[w[0],"==",UID]]).catch(()=>[]);for(const x of o)DB.del(`vroom/${cid}/sig/${x.id}`).catch(()=>{})}
+  const ps=await DB.list(`vroom/${cid}/p`).catch(()=>[]);for(const x of ps)DB.del(`vroom/${cid}/p/${x.id}`).catch(()=>{})}catch(e){}
+ try{await DB.set(`vroom/${cid}`,{teacherId:UID,classId:cid,className:cname||"",on:true,t0:V.t0,turn:turn||[],stage:[],open:false,kick:[],v:1})}
+ catch(e){vcCleanup();alert("Chưa mở được lớp video: "+authErr(e)+". Nếu báo thiếu quyền, cô dán firestore.rules mới (Win đã gửi) vào Firebase rồi thử lại.");return}
+ vcDockT();
+ V.un.push(DB.onList(`vroom/${cid}/p`,null,l=>vcPres(l),()=>{}));
+ V.un.push(DB.onList(`vroom/${cid}/sig`,[["to","==",UID]],l=>vcSigT(l),()=>{}));
+ vcMix();toast("Đã mở lớp video. Học sinh sẽ thấy nút “Vào lớp video”.");vcNote()}
+function vcPres(list){const V=VC;if(!V||V.role!=="t")return;const seen=new Set();
+ for(const p of list){if((V.room.kick||[]).includes(p.id))continue;seen.add(p.id);const P=V.peers[p.id];
+  if(P&&P.sid===p.sid){P.name=p.name||P.name;P.hand=p.hand||0;P.cam=p.cam!==false;vcTile(P);continue}
+  if(P)vcDrop(p.id);vcConn(p)}
+ Object.keys(V.peers).forEach(u=>{if(!seen.has(u))vcDrop(u)});vcSortTiles();vcNote()}
+function vcConn(p){const V=VC,uid=p.id,pc=new RTCPeerConnection({iceServers:V.ice}),P={uid,sid:p.sid,name:p.name||"?",hand:p.hand||0,cam:p.cam!==false,pc,iq:[],dest:V.ctx.createMediaStreamDestination(),st:"new",gain:V.ctx.createGain(),rs:0,fl:null};
+ V.peers[uid]=P;
+ P.aTr=pc.addTransceiver(P.dest.stream.getAudioTracks()[0],{direction:"sendrecv",streams:[P.dest.stream]});
+ P.vTr=V.vT?pc.addTransceiver(V.vT,{direction:"sendrecv"}):pc.addTransceiver("video",{direction:"recvonly"});
+ P.fl=vcIce(pc,uid,P.sid);
+ pc.ontrack=e=>{if(e.track.kind==="video"){P.vs=new MediaStream([e.track]);if(P.vid){P.vid.srcObject=P.vs;P.vid.play().catch(()=>{})}}
+  else{const as=new MediaStream([e.track]);P.as=as;const a=new Audio();a.muted=true;a.srcObject=as;a.play().catch(()=>{});P.ael=a;try{P.src=V.ctx.createMediaStreamSource(as);P.src.connect(P.gain)}catch(x){};vcMix()}};
+ pc.onconnectionstatechange=()=>{P.st=pc.connectionState;vcTile(P);if(P.st==="connected"){P.rs=0;vcRates();clearTimeout(P.badT)}
+  if(P.st==="disconnected"||P.st==="failed"){clearTimeout(P.badT);P.badT=setTimeout(()=>{if(VC&&VC.peers[uid]===P&&P.pc.connectionState!=="connected")vcRenego(P)},P.st==="failed"?500:6000)}};
+ vcTileNew(P);vcOffer(P,false);vcNote()}
+async function vcOffer(P,restart){const V=VC;if(!V||V.peers[P.uid]!==P)return;try{const o=await P.pc.createOffer(restart?{iceRestart:true}:undefined);await P.pc.setLocalDescription(o);vcSend(P.uid,P.sid,"offer",{type:o.type,sdp:o.sdp})}catch(e){}}
+function vcRenego(P){const V=VC;if(!V||V.peers[P.uid]!==P)return;if(P.rs>=3){P.st="lost";vcTile(P);return}P.rs++;vcOffer(P,true)}
+async function vcSigT(list){const V=VC;if(!V||V.role!=="t")return;list.sort((a,b)=>(a.t||0)-(b.t||0));
+ for(const x of list){const P=V.peers[x.from];let d=null;try{d=JSON.parse(x.d)}catch(e){}
+  if(P&&P.sid===x.sid&&d){try{if(x.k==="answer"){await P.pc.setRemoteDescription(d);await vcFlushIce(P);vcRates()}else if(x.k==="ice")await vcAddIce(P,d)}catch(e){}}
+  DB.del(`vroom/${V.cid}/sig/${x.id}`).catch(()=>{})}}
+/* trộn tiếng: mỗi em nhận tiếng cô + các em đang được nói, trừ chính em đó */
+function vcMix(){const V=VC;if(!V||V.role!=="t")return;
+ try{V.micG.disconnect()}catch(e){}V.micG.gain.value=V.micOn?1:0;
+ const ps=Object.values(V.peers);ps.forEach(P=>{try{P.gain.disconnect()}catch(e){}P.gain.gain.value=vcIsTalk(V,P.uid)?1:0});
+ ps.forEach(P=>{try{V.micG.connect(P.dest)}catch(e){}});
+ ps.forEach(P=>{try{P.gain.connect(V.ctx.destination)}catch(e){};ps.forEach(Q=>{if(Q!==P){try{P.gain.connect(Q.dest)}catch(e){}}})});
+ ps.forEach(vcTile)}
+function vcDrop(uid){const V=VC;if(!V)return;const P=V.peers[uid];if(!P)return;delete V.peers[uid];clearTimeout(P.badT);try{P.pc.close()}catch(e){}try{P.src&&P.src.disconnect();P.gain.disconnect()}catch(e){}if(P.ael){P.ael.srcObject=null}if(P.el)P.el.remove();vcMix();vcRates();vcNote()}
+async function vcRoomSet(up){const V=VC;Object.assign(V.room,up);try{await DB.update(`vroom/${V.cid}`,up)}catch(e){toast("Chưa gửi được lệnh: "+authErr(e))}vcMix();vcDockBtns()}
+ACT.vcstage=d=>{const V=VC;if(!V||V.role!=="t")return;const st=(V.room.stage||[]).slice(),i=st.indexOf(d.u);if(i>=0)st.splice(i,1);else st.push(d.u);vcRoomSet({stage:st})};
+ACT.vcopenall=()=>vcRoomSet({open:true,stage:[]});
+ACT.vcmuteall=()=>vcRoomSet({open:false,stage:[]});
+ACT.vckick=async d=>{const V=VC;if(!V||V.role!=="t")return;const P=V.peers[d.u];if(!(await askYes("Mời "+(P?P.name:"em này")+" ra khỏi lớp video?")))return;const k=(V.room.kick||[]).concat([d.u]);vcDrop(d.u);DB.del(`vroom/${V.cid}/p/${d.u}`).catch(()=>{});vcRoomSet({kick:k})};
+ACT.vcmic=()=>{const V=VC;if(!V)return;V.micOn=!V.micOn;if(V.role==="t"){vcMix()}vcDockBtns()};
+ACT.vccam=()=>{const V=VC;if(!V||!V.vT)return;V.camOn=!V.camOn;V.vT.enabled=V.camOn;vcDockBtns();if(V.role==="s")DB.update(`vroom/${V.cid}/p/${UID}`,{cam:V.camOn}).catch(()=>{})};
+ACT.vcshare=async()=>{const V=VC;if(!V||V.role!=="t")return;
+ if(V.scr){vcShareStop();return}
+ try{const ds=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:15,max:20}},audio:false}),t=ds.getVideoTracks()[0];V.scr=ds;t.onended=()=>vcShareStop();
+  for(const P of Object.values(V.peers))try{await P.vTr.sender.replaceTrack(t)}catch(e){}const me=vcQ("#vcme video");if(me){me.srcObject=ds;me.parentNode.classList.remove("me")}vcRates();vcDockBtns()}catch(e){}};
+async function vcShareStop(){const V=VC;if(!V||!V.scr)return;try{V.scr.getTracks().forEach(t=>{t.onended=null;t.stop()})}catch(e){}V.scr=null;
+ for(const P of Object.values(V.peers))try{await P.vTr.sender.replaceTrack(V.vT||null)}catch(e){}const me=vcQ("#vcme video");if(me){me.srcObject=V.st;me.parentNode.classList.add("me")}vcRates();vcDockBtns()}
+ACT.vcend=async()=>{const V=VC;if(!V||V.role!=="t")return;if(!(await askYes("Kết thúc lớp video? Học sinh sẽ được thoát ra.")))return;
+ const cid=V.cid;try{await DB.update(`vroom/${cid}`,{on:false})}catch(e){}
+ Object.keys(V.peers).forEach(u=>DB.del(`vroom/${cid}/p/${u}`).catch(()=>{}));vcCleanup();toast("Đã kết thúc lớp video.")};
+/* ---------- phía học sinh ---------- */
+async function vcJoinStart(cid){if(VC)return;
+ if(!navigator.mediaDevices||!window.RTCPeerConnection){alert("Trình duyệt này chưa hỗ trợ video. Em dùng Chrome hoặc Edge nhé.");return}
+ let rm=null;try{rm=await DB.get(`vroom/${cid}`)}catch(e){}
+ if(!rm||!rm.on){toast("Lớp video chưa mở. Em chờ cô mở nhé.");return}
+ toast("Đang bật camera và micro…");const m=await vcMedia(true);
+ if(!m.st&&!(await askYes("Máy chưa bật được micro/camera ("+m.err+"). Em vẫn vào để xem và nghe cô, nhưng cô sẽ không thấy em và em không nói được. Vào xem không?")))return;
+ const V=VC={role:"s",cid,room:rm,ice:VC_ICE.concat((rm.turn||[]).filter(x=>x&&x.urls)),st:m.st||null,aT:m.st?m.st.getAudioTracks()[0]||null:null,vT:m.st?m.st.getVideoTracks()[0]||null:null,micOn:true,camOn:true,hand:0,un:[],sid:nid(),t0:rm.t0,tid:rm.teacherId};
+ if(V.aT)V.aT.enabled=false;
+ try{await DB.set(`vroom/${cid}/p/${UID}`,{name:ME.name,sid:V.sid,t:Date.now(),hand:0,cam:!!V.vT})}catch(e){vcCleanup();alert("Chưa vào được lớp video: "+authErr(e));return}
+ vcDockS();V.un.push(DB.onDoc(`vroom/${cid}`,r=>vcRoomS(r),()=>{}));V.un.push(DB.onList(`vroom/${cid}/sig`,[["to","==",UID]],l=>vcSigS(l),()=>{}));vcFab()}
+function vcRoomS(r){const V=VC;if(!V||V.role!=="s")return;
+ if(!r||!r.on){toast("Cô đã kết thúc lớp video.");vcLeave(true);return}
+ if((r.kick||[]).includes(UID)){alert("Cô đã mời em ra khỏi lớp video.");vcLeave(true);return}
+ if(r.t0!==V.t0){V.t0=r.t0;V.room=r;vcRejoin();return}
+ V.room=r;vcApplyTalk()}
+function vcApplyTalk(){const V=VC;if(!V||V.role!=="s")return;const ok=vcIsTalk(V,UID);if(V.aT)V.aT.enabled=ok&&V.micOn;vcDockBtns()}
+async function vcRejoin(){const V=VC;if(!V)return;try{if(V.pc)V.pc.close()}catch(e){}V.pc=null;V.iq=[];V.sid=nid();try{await DB.set(`vroom/${V.cid}/p/${UID}`,{name:ME.name,sid:V.sid,t:Date.now(),hand:V.hand||0,cam:!!V.vT&&V.camOn})}catch(e){}vcApplyTalk();vcDockBtns()}
+async function vcSigS(list){const V=VC;if(!V||V.role!=="s")return;list.sort((a,b)=>(a.t||0)-(b.t||0));
+ for(const x of list){let d=null;try{d=JSON.parse(x.d)}catch(e){}
+  if(d&&x.sid===V.sid){try{
+   if(x.k==="offer"){if(!V.pc)vcStuPc();await V.pc.setRemoteDescription(d);
+    V.pc.getTransceivers().forEach(t=>{const k=t.receiver&&t.receiver.track&&t.receiver.track.kind,loc=k==="audio"?V.aT:k==="video"?V.vT:null;if(loc){t.direction="sendrecv";t.sender.replaceTrack(loc).catch(()=>{})}else t.direction="recvonly"});
+    const an=await V.pc.createAnswer();await V.pc.setLocalDescription(an);vcSend(V.tid,V.sid,"answer",{type:an.type,sdp:an.sdp});V.iqf&&await vcFlushIceS();vcStuRates()}
+   else if(x.k==="ice"){for(const c of d){if(V.pc&&V.pc.remoteDescription)await V.pc.addIceCandidate(c).catch(()=>{});else V.iq.push(c)}}
+  }catch(e){}}
+  DB.del(`vroom/${V.cid}/sig/${x.id}`).catch(()=>{})}}
+async function vcFlushIceS(){const V=VC;const q=(V.iq||[]).splice(0);for(const c of q){try{await V.pc.addIceCandidate(c)}catch(e){}}}
+function vcStuPc(){const V=VC,pc=V.pc=new RTCPeerConnection({iceServers:V.ice});V.iq=V.iq||[];V.iqf=true;vcIce(pc,V.tid,V.sid);
+ pc.ontrack=e=>{if(e.track.kind==="video"){const v=vcQ("#vcsv");if(v){v.srcObject=new MediaStream([e.track]);v.play().catch(()=>{})}}
+  else{const a=vcQ("#vcsa");if(a){a.srcObject=new MediaStream([e.track]);a.play().catch(()=>{})}}};
+ pc.onconnectionstatechange=()=>{V.cst=pc.connectionState;vcDockBtns()}}
+function vcStuRates(){const V=VC;try{const sd=V.pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(!sd)return;const p=sd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=160e3;sd.setParameters(p).catch(()=>{})}catch(e){}}
+ACT.vchand=()=>{const V=VC;if(!V||V.role!=="s")return;V.hand=V.hand?0:Date.now();DB.update(`vroom/${V.cid}/p/${UID}`,{hand:V.hand}).catch(()=>{});vcDockBtns()};
+ACT.vcleave=()=>vcLeave(false);
+function vcLeave(by){const V=VC;if(!V)return;if(V.role==="s")DB.del(`vroom/${V.cid}/p/${UID}`).catch(()=>{});vcCleanup()}
+ACT.vcfs=()=>{const v=vcQ("#vcsv");if(v&&v.requestFullscreen)v.requestFullscreen().catch(()=>{})};
+function vcCleanup(){const V=VC;if(!V)return;VC=null;(V.un||[]).forEach(f=>{try{f&&f()}catch(e){}});
+ try{Object.values(V.peers||{}).forEach(P=>{clearTimeout(P.badT);try{P.pc.close()}catch(e){}if(P.ael)P.ael.srcObject=null})}catch(e){}
+ try{if(V.pc)V.pc.close()}catch(e){}try{if(V.scr)V.scr.getTracks().forEach(t=>t.stop())}catch(e){}try{if(V.st)V.st.getTracks().forEach(t=>t.stop())}catch(e){}try{if(V.ctx)V.ctx.close()}catch(e){}
+ const d=$("vcd");if(d)d.remove();vcFab()}
+/* ---------- giao diện ---------- */
+function vcDrag(d){const h=d.querySelector(".vch");let x=0,y=0,on=false;h.addEventListener("pointerdown",e=>{if(e.target.closest("button")||d.classList.contains("big"))return;on=true;const r=d.getBoundingClientRect();x=e.clientX-r.left;y=e.clientY-r.top;h.setPointerCapture(e.pointerId)});
+ h.addEventListener("pointermove",e=>{if(!on)return;d.style.left=Math.max(0,Math.min(innerWidth-120,e.clientX-x))+"px";d.style.top=Math.max(0,Math.min(innerHeight-60,e.clientY-y))+"px";d.style.right="auto";d.style.bottom="auto"});
+ h.addEventListener("pointerup",()=>{on=false})}
+ACT.vcbig=()=>{const d=$("vcd");if(d){d.classList.toggle("big");d.classList.remove("min");d.style.left=d.style.top=d.style.right=d.style.bottom=""}};
+ACT.vcmin=()=>{const d=$("vcd");if(d)d.classList.toggle("min")};
+function vcDockT(){const V=VC,d=document.createElement("div");d.id="vcd";d.className="vcd";
+ d.innerHTML=`<div class="vch"><b>🎥 Lớp video · ${esc(V.cname||"")}</b><span id="vcn" class="note" style="color:#99f6e4"></span><span class="grow" style="flex:1"></span><button data-act="vcbig" title="Phóng to / thu nhỏ">⤢</button><button data-act="vcmin" title="Thu gọn">–</button></div>
+ <div class="vcb" id="vcb"><button data-act="vcmic" id="vcb_mic">🎤 Mic</button><button data-act="vccam" id="vcb_cam">📷 Camera</button><button data-act="vcshare" id="vcb_sh">🖥 Chia sẻ màn hình</button><button data-act="vcmuteall" id="vcb_ma">🔇 Tắt mic cả lớp</button><button data-act="vcopenall" id="vcb_oa">🔊 Mở mic cả lớp</button><button data-act="vcend" style="background:#b91c1c">⏹ Kết thúc</button></div>
+ <div class="vcg" id="vcg"><div class="vct me" id="vcme"><video autoplay playsinline muted></video><span class="vn">Cô (em thấy hình này)</span></div></div><div class="vcm" id="vcm"></div>`;
+ document.body.appendChild(d);vcDrag(d);const v=vcQ("#vcme video");v.srcObject=V.st;v.play().catch(()=>{});vcDockBtns()}
+function vcDockS(){const V=VC,d=document.createElement("div");d.id="vcd";d.className="vcd";
+ d.innerHTML=`<div class="vch"><b>🎥 Lớp video</b><span class="grow" style="flex:1"></span><button data-act="vcbig" title="Phóng to">⤢</button><button data-act="vcmin" title="Thu gọn">–</button></div>
+ <div class="vcs"><div class="main"><video id="vcsv" autoplay playsinline muted></video><audio id="vcsa" autoplay></audio><span class="cap" id="vccap">Đang kết nối với cô…</span><video class="selfv" id="vcself" autoplay playsinline muted></video></div>
+ <div class="row2"><button data-act="vcmic" id="vcb_mic">🎤 Mic</button><button data-act="vccam" id="vcb_cam">📷 Camera</button><button data-act="vchand" id="vcb_hand">✋ Giơ tay</button><button data-act="vcfs">⛶</button><button data-act="vcleave" style="background:#b91c1c">Rời lớp</button></div><div class="vcm" id="vcm" style="padding:4px 2px"></div></div>`;
+ document.body.appendChild(d);vcDrag(d);const sv=vcQ("#vcself");if(V.st){sv.srcObject=V.st;sv.play().catch(()=>{})}else sv.style.display="none";vcDockBtns()}
+function vcDockBtns(){const V=VC;if(!V)return;const set=(id,on,t,cls)=>{const b=$(id);if(!b)return;b.textContent=t;b.className=on?cls||"on":""};
+ if(V.role==="t"){set("vcb_mic",!V.micOn,V.micOn?"🎤 Mic cô: bật":"🎤 Mic cô: tắt");set("vcb_cam",!V.camOn,V.camOn?"📷 Camera: bật":"📷 Camera: tắt");const s=$("vcb_sh");if(s){s.textContent=V.scr?"⏹ Dừng chia sẻ":"🖥 Chia sẻ màn hình";s.className=V.scr?"on":""}
+  const oa=$("vcb_oa");if(oa)oa.className=V.room.open?"ok":"";const n=Object.keys(V.peers).length;const c=$("vcn");if(c)c.textContent=n+" em"}
+ else{const ok=vcIsTalk(V,UID);set("vcb_mic",!ok||!V.micOn,!V.aT?"🎤 Không có mic":ok?(V.micOn?"🎤 Đang được nói":"🎤 Em đã tắt mic"):"🎤 Chờ cô cho nói",ok&&V.micOn?"ok":"on");
+  set("vcb_cam",!V.camOn,!V.vT?"📷 Không có camera":V.camOn?"📷 Camera: bật":"📷 Camera: tắt");set("vcb_hand",!!V.hand,V.hand?"✋ Đang giơ tay · hạ":"✋ Giơ tay","ok");
+  const cp=$("vccap");if(cp)cp.textContent=V.cst==="connected"?"Cô đang dạy":V.cst==="failed"?"Mất kết nối… đang thử lại":V.cst==="disconnected"?"Đang kết nối lại…":"Đang kết nối với cô…";
+  const m=$("vcm");if(m)m.textContent=ok?"Cô đang cho em nói, mic của em đang mở.":"Em đang nghe cô. Muốn phát biểu em bấm ✋ Giơ tay."}}
+function vcTileNew(P){const g=$("vcg");if(!g)return;const e=document.createElement("div");e.className="vct wait";e.dataset.u=P.uid;
+ e.innerHTML=`<video autoplay playsinline muted></video><div class="vx">Đang kết nối…</div><span class="vb"></span><span class="vn"></span><div class="vta"><button data-act="vcstage" data-u="${esc(P.uid)}" title="Cho nói / thôi cho nói">🎤</button><button data-act="vckick" data-u="${esc(P.uid)}" title="Mời ra khỏi lớp">✕</button></div>`;
+ P.el=e;P.vid=e.querySelector("video");g.appendChild(e);if(P.vs){P.vid.srcObject=P.vs;P.vid.play().catch(()=>{})}vcTile(P)}
+function vcTile(P){const V=VC,e=P.el;if(!e||!V)return;const talk=vcIsTalk(V,P.uid),lost=P.st==="lost"||P.st==="failed";
+ e.className="vct"+(P.hand?" hand":"")+(talk?" talk":"")+(lost?" bad":(P.st==="connected"?"":" wait"));
+ e.querySelector(".vn").textContent=P.name+(talk?" 🎤":"");e.querySelector(".vb").textContent=(P.hand?"✋":"")+(P.cam===false?"📷✕":"");
+ e.querySelector(".vx").textContent=lost?"Mất kết nối (em tải lại trang để vào lại)":"Đang kết nối…";const b=e.querySelector('[data-act="vcstage"]');if(b)b.className=(V.room.stage||[]).includes(P.uid)?"on":""}
+function vcSortTiles(){const V=VC,g=$("vcg");if(!V||!g)return;Object.values(V.peers).sort((a,b)=>(b.hand?1:0)-(a.hand?1:0)||(a.hand&&b.hand?a.hand-b.hand:0)||a.name.localeCompare(b.name,"vi")).forEach((P,i)=>{if(P.el)P.el.style.order=i+1});const me=$("vcme");if(me)me.style.order=0}
+function vcNote(){const V=VC;if(!V||V.role!=="t")return;vcDockBtns();const m=$("vcm");if(!m)return;const n=Object.keys(V.peers).length,h=Object.values(V.peers).filter(p=>p.hand).length;
+ m.textContent=n?`${n} em trong lớp${h?` · ✋ ${h} em giơ tay`:""} · bấm 🎤 trên hình của em để cho em đó nói`:"Chưa có em nào vào. Học sinh sẽ thấy nút “Vào lớp video” trên trang của em."}
+/* ---------- học sinh: nút nổi khi lớp video đang mở ---------- */
+function vcFab(){let b=$("vcfab");if(!ME||ME.role!=="student"){if(b)b.style.display="none";return}
+ if(!b){b=document.createElement("button");b.id="vcfab";b.setAttribute("data-act","vcjoin");document.body.appendChild(b)}
+ const on=Object.entries(VW.rooms).filter(([c,r])=>r&&r.on);if(!on.length||VC){b.style.display="none";return}b.dataset.cid=on[0][0];b.textContent="🎥 Cô đang dạy video · Vào lớp"+(on.length>1?" ("+(on[0][1].className||"")+")":"");b.style.display="block"}
+ACT.vcjoin=d=>vcJoinStart(d.cid||(vcQ("#vcfab")||{dataset:{}}).dataset.cid);
+function vcWatch(){vcWatchStop();if(!ME||ME.role!=="student")return;(ME.classIds||[]).forEach(cid=>{VW.unsub.push(DB.onDoc(`vroom/${cid}`,r=>{const was=VW.rooms[cid]&&VW.rooms[cid].on;VW.rooms[cid]=r;if(r&&r.on&&!was&&!VC){toast("🎥 Cô vừa mở lớp video. Em bấm nút “Vào lớp” nhé.");try{gmBeep(660,.2,"triangle")}catch(e){}}vcFab()},()=>{}))})}
+function vcWatchStop(){VW.unsub.forEach(f=>{try{f&&f()}catch(e){}});VW.unsub=[];VW.rooms={};const b=$("vcfab");if(b)b.style.display="none"}
+window.addEventListener("beforeunload",()=>{const V=VC;if(V&&V.role==="s"){try{DB.del(`vroom/${V.cid}/p/${UID}`)}catch(e){}}});
+/* ---------- giáo viên: chọn lớp để mở ---------- */
+ACT.vcopen=async()=>{if(VC){const d=$("vcd");if(d){d.classList.remove("min");toast("Lớp video đang mở.")}return}
+ let cl=[],me=null;try{[cl,me]=await Promise.all([DB.list("classes",[["teacherId","==",UID]]),DB.get("users/"+UID)])}catch(e){alert("Chưa mở được: "+authErr(e));return}
+ if(!cl.length){alert("Cô tạo lớp trước nhé (tab Lớp học).");return}
+ const tu=(me&&me.vcTurn)||"";const o=modal(`<h2>🎥 Mở lớp video</h2><p class="note">Học sinh trong lớp sẽ thấy nút “Vào lớp video” ngay trên trang của em. Cô thấy tất cả các em; các em thấy và nghe cô. Em nào cần nói thì giơ tay, cô bấm 🎤 trên hình em đó để cả lớp nghe. Không giới hạn thời gian.</p>
+ <label class="l">Cho lớp</label><select id="vc_c">${cl.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>
+ <details style="margin-top:10px"><summary><b>Nâng cao: máy trung chuyển (TURN) – chỉ cần khi có em không vào được</b></summary>
+ <p class="note">Hình và tiếng thường đi thẳng giữa các máy. Một số mạng (4G, mạng công ty) chặn đường thẳng; khi đó cần máy trung chuyển. Cô có thể đăng ký miễn phí 20 GB/tháng ở metered.ca/tools/openrelay rồi dán thông tin vào đây dạng JSON, ví dụ: <code>[{"urls":"turn:global.relay.metered.ca:443","username":"...","credential":"..."}]</code></p>
+ <textarea id="vc_t" rows="3" placeholder='Để trống nếu chưa cần'>${esc(tu)}</textarea></details>
+ <div class="row" style="margin-top:12px"><button id="vc_go">Mở lớp video</button><button class="sec" onclick="closeModal()">Hủy</button></div>`);
+ o.querySelector("#vc_go").onclick=async()=>{let turn=[];const tx=o.querySelector("#vc_t").value.trim();if(tx){try{turn=JSON.parse(tx);if(!Array.isArray(turn))turn=[turn];turn=turn.filter(x=>x&&x.urls).slice(0,4)}catch(e){toast("Thông tin TURN chưa đúng dạng JSON.");return}}
+  const cid=o.querySelector("#vc_c").value,c=cl.find(x=>x.id===cid);try{await DB.update("users/"+UID,{vcTurn:tx})}catch(e){}o.remove();vcHostStart(cid,c.name,turn)}};
+/* số liệu kỹ thuật để kiểm tra */
+window.__vcStats=async()=>{const V=VC;if(!V)return null;const out={};const ps=V.role==="t"?Object.values(V.peers).map(P=>[P.uid,P.pc]):V.pc?[["t",V.pc]]:[];
+ for(const[u,pc]of ps){const r={};try{(await pc.getStats()).forEach(s=>{if(s.type==="inbound-rtp")r[s.kind+"In"]=(s.bytesReceived||0);if(s.type==="outbound-rtp")r[s.kind+"Out"]=(s.bytesSent||0)})}catch(e){}r.state=pc.connectionState;out[u]=r}return out};
 /* ===== Kiểm tra trực tiếp (online): giáo viên giao đề, học sinh làm bài, tự chấm, gửi email phụ huynh ===== */
 (function(){const s=document.createElement("style");s.textContent=`
 .txo{position:fixed;inset:0;z-index:97;background:var(--bg);color:var(--tx);overflow:auto;-webkit-overflow-scrolling:touch}
