@@ -2648,7 +2648,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1796728454";
+const BUILD="1796906664";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
@@ -3830,7 +3830,7 @@ ACT.gmsexit=()=>{if(!GMS)return;const g=ME&&ME.role==="guest";gmsStop();if(g)gue
 function gmsTick(){const S=GMS;if(!S||S.q.status!=="run")return;if(S.ph==="q"){const sec=S.q.game.sec||20,rem=Math.max(0,sec-(Date.now()-S.t0)/1000),t=$("gmstm"),b=$("gmsbar");if(t){t.textContent=Math.ceil(rem);t.style.color=rem<=5?"#fca5a5":"#fff"}if(b)b.style.width=(rem/sec*100)+"%";if(rem<=0)gmsAnswer(null)}
  else if(S.ph==="fb"&&Date.now()>=S.fbT)gmsNext()}
 function gmsAnswer(v){const S=GMS;if(!S||S.ph!=="q"||S.q.status!=="run")return;const q=S.q,cur=q.qs[S.ord[S.pos%S.ord.length]],ok=v!=null&&gmJudge(cur,v),ms=Math.min(Math.max(0,Date.now()-S.t0),(q.game.sec||20)*1000),d=S.doc;
- d.n=(d.n||0)+1;d.ms=(d.ms||0)+ms;if(ok){d.ok=(d.ok||0)+1;d.lt=Date.now()}d.hb=Date.now();d.lg=(d.lg||[]).concat([[S.ord[S.pos%S.ord.length],ok?1:0,Math.round(ms),v==null?null:typeof v==="number"?v:String(v).slice(0,60)]]).slice(-300);S.fb={ok,timeout:v==null,cur};S.ph="fb";S.fbT=Date.now()+(ok?900:2600);
+ d.n=(d.n||0)+1;d.ms=(d.ms||0)+ms;if(ok){d.ok=(d.ok||0)+1;d.lt=Date.now()}d.hb=Date.now();d.lg=(d.lg||[]).concat([{k:S.ord[S.pos%S.ord.length],o:ok?1:0,m:Math.round(ms),v:v==null?null:typeof v==="number"?v:String(v).slice(0,60)}]).slice(-300);S.fb={ok,timeout:v==null,cur};S.ph="fb";S.fbT=Date.now()+(ok?900:2600);
  DB.update(`quizzes/${q.id}/pl/${UID}`,{n:d.n,ms:d.ms,ok:d.ok||0,lt:d.lt||0,hb:d.hb,lg:d.lg}).catch(e=>toast("Chưa gửi được đáp án: "+authErr(e)));ok?gmBeep(700,.12,"triangle"):gmBeep(200,.2,"sawtooth");gmsRender()}
 ACT.gmpick=d=>gmsAnswer(+d.i);ACT.gmsend=()=>{const i=$("gmsans");if(i&&i.value.trim())gmsAnswer(i.value.trim());else toast("Em nhập đáp án trước nhé.")};
 ACT.gmsnext=()=>{if(GMS&&GMS.ph==="fb")gmsNext()};
@@ -4418,7 +4418,7 @@ function srModel(q,pl){const k=srKind(q),u=srUnit(q);let S_=[],Q=[],has=true;
  else if(k==="game"){const L=Object.values(pl||{}).filter(p=>!(q.kick||[]).includes(p.id));
   S_=L.map(p=>({key:p.id,n:p.name||"?",ok:p.ok||0,tot:p.n||0,pt:u==="điểm"?p.pt||0:u==="bàn"?p.gl||0:null,unit:u,ms:p.n?(p.ms||0)/p.n:null})).sort((a,b)=>b.ok-a.ok||(b.pt||0)-(a.pt||0));
   Q=(q.qs||[]).map(x=>({t:x.q||"",a:gmAns(x),c:{}}));has=L.some(p=>(p.lg||[]).length);
-  L.forEach(p=>(p.lg||[]).forEach(e=>{const j=e[0];if(Q[j]&&!Q[j].c[p.id])Q[j].c[p.id]={ok:!!e[1],ms:e[2]||0}}))}
+  L.forEach(p=>(p.lg||[]).forEach(e=>{const j=e.k;if(Q[j]&&!Q[j].c[p.id])Q[j].c[p.id]={ok:!!e.o,ms:e.m||0}}))}
  else{const N=(q.hq||[]).length;S_=(q.ros||[]).map((r,i)=>({key:i,n:r.n,ok:r.ok,tot:r.team?N:r.ok+r.no,pt:u==="điểm"?r.pt||0:u==="bàn"?r.gl||0:null,unit:u,ms:null,team:!!r.team}));
   Q=(q.hq||[]).map(h=>({t:h.q||"",a:h.a||"",qms:h.ms||0,c:{}}));(q.hq||[]).forEach((h,j)=>(q.ros||[]).forEach((r,i)=>{const ch=(h.m||"")[i];if(ch==="1"||ch==="0")Q[j].c[i]={ok:ch==="1",ms:null}}))}
  Q.forEach(x=>{const v=Object.values(x.c),t=v.filter(z=>z.ms);x.n=v.length;x.okN=v.filter(z=>z.ok).length;x.avg=x.qms!=null?x.qms:t.length?t.reduce((a,z)=>a+z.ms,0)/t.length:null});
