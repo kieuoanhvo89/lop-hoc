@@ -69,12 +69,17 @@ service cloud.firestore {
       allow update, delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
       match /subs/{uid} {
         allow read: if signed() && (request.auth.uid == uid || tst(tid).teacherId == request.auth.uid);
-        allow create: if signed() && request.auth.uid == uid && inClass(tst(tid).classId) && tst(tid).status == 'open';
+        allow create: if signed() && request.auth.uid == uid && inClass(tst(tid).classId) && tst(tid).status == 'open' && request.time.toMillis() >= tst(tid).get('openAt', 0) && (tst(tid).get('closeAt', 0) == 0 || tst(tid).get('openAt', 0) == 0 || request.time.toMillis() <= tst(tid).get('closeAt', 0) + 60000);
         allow update: if signed() && (tst(tid).teacherId == request.auth.uid || (request.auth.uid == uid && (
           !resource.data.keys().hasAny(['sub'])
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ml', 'mlt'])
           || (!resource.data.keys().hasAny(['gd']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sc', 'mx', 'ok', 'nw', 'wr', 'pend', 'gd', 'ml', 'mlt'])))));
         allow delete: if signed() && tst(tid).teacherId == request.auth.uid;
+      }
+      /* đề (không kèm đáp án): giáo viên đọc luôn; học sinh chỉ đọc được trong khung giờ mở bài, ngoài giờ máy chủ từ chối */
+      match /q/{k} {
+        allow read: if signed() && (tst(tid).teacherId == request.auth.uid || (inClass(tst(tid).classId) && tst(tid).status == 'open' && request.time.toMillis() >= tst(tid).get('openAt', 0) && (tst(tid).get('closeAt', 0) == 0 || request.time.toMillis() <= tst(tid).get('closeAt', 0))));
+        allow create, update, delete: if isTeacher() && tst(tid).teacherId == request.auth.uid;
       }
       /* đáp án: chỉ giáo viên, hoặc học sinh đã nộp bài (có trường sub) mới đọc được */
       match /key/{k} {
