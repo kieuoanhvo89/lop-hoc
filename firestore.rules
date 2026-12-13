@@ -62,15 +62,16 @@ service cloud.firestore {
         allow delete: if isTeacher() && mfile(fid).teacherId == request.auth.uid;
       }
     }
+    function mine(uid) { return request.auth.uid == uid || uid.matches(request.auth.uid + '~[0-9]+'); }
     function tst(t) { return get(/databases/$(db)/documents/tests/$(t)).data; }
     match /tests/{tid} {
       allow read: if signed() && (resource.data.teacherId == request.auth.uid || inClass(resource.data.classId));
       allow create: if isTeacher() && request.resource.data.teacherId == request.auth.uid;
       allow update, delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
       match /subs/{uid} {
-        allow read: if signed() && (request.auth.uid == uid || tst(tid).teacherId == request.auth.uid);
-        allow create: if signed() && request.auth.uid == uid && inClass(tst(tid).classId) && tst(tid).status == 'open' && request.time.toMillis() >= tst(tid).get('openAt', 0) && (tst(tid).get('closeAt', 0) == 0 || tst(tid).get('openAt', 0) == 0 || request.time.toMillis() <= tst(tid).get('closeAt', 0) + 60000);
-        allow update: if signed() && (tst(tid).teacherId == request.auth.uid || (request.auth.uid == uid && (
+        allow read: if signed() && (mine(uid) || tst(tid).teacherId == request.auth.uid);
+        allow create: if signed() && (request.auth.uid == uid || (uid.matches(request.auth.uid + '~[0-9]+') && int(uid.split('~')[1]) >= 2 && int(uid.split('~')[1]) <= tst(tid).get('tries', 1))) && inClass(tst(tid).classId) && tst(tid).status == 'open' && request.time.toMillis() >= tst(tid).get('openAt', 0) && (tst(tid).get('closeAt', 0) == 0 || tst(tid).get('openAt', 0) == 0 || request.time.toMillis() <= tst(tid).get('closeAt', 0) + 60000);
+        allow update: if signed() && (tst(tid).teacherId == request.auth.uid || (mine(uid) && (
           !resource.data.keys().hasAny(['sub'])
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ml', 'mlt'])
           || (!resource.data.keys().hasAny(['gd']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sc', 'mx', 'ok', 'nw', 'wr', 'pend', 'gd', 'ml', 'mlt'])))));
