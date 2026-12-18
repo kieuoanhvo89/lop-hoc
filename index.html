@@ -2039,6 +2039,17 @@ ACT.sunkick=d=>{if(!H)return;H.kick=H.kick.filter(x=>x!==d.u);delete H.kn[d.u];h
 /* ===== Chiếu trực tiếp (giáo viên) – đồng bộ cả lớp qua Firestore ===== */
 let H=null;
 /* ===== Chiếu offline: dữ liệu phiên chiếu (nét viết, trang trống, game) chỉ giữ trong bộ nhớ máy, không gửi lên mạng ===== */
+/* Tính lại kết quả học theo mốc SEEN_MS hiện tại: slide em đã ở đủ SEEN_MS (đã ghi ms) thì tính là "đã học", dù lúc đó mốc còn dài hơn. Chỉ tính khi đọc, không sửa dữ liệu gốc. */
+const resPath=p=>{const m=/^assignments\/([^/]+)\/results(?:\/([^/]+))?$/.exec(String(p||""));return m?{id:m[2]||null}:null};
+function resFix(r,own){if(!r||typeof r!=="object"||!r.slides||typeof r.slides!=="object")return r;let ch=false,seen=0;const keys=Object.keys(r.slides),n=+r.slideCount||keys.length;
+ keys.forEach(k=>{const s=r.slides[k];if(!s)return;if(!s.seen&&(+s.ms||0)>=SEEN_MS){s.seen=true;ch=true}if(s.seen)seen++});
+ if(ch&&n){r.pct=Math.min(100,Math.round(seen/n*100));if(!own&&!r.completedAt&&r.pct>=100&&(r.qDone==null||r.qDone>=(r.qTotal||0)))r.completedAt=r.lastAt||Date.now()}
+ return r}
+function resWrap(db){const o={...db},fx=(p,l)=>resPath(p)&&Array.isArray(l)?l.map(r=>resFix(r,r&&r.id===UID)):l;
+ o.get=async(p,...a)=>{const r=await db.get(p,...a),m=resPath(p);return m&&r?resFix(r,m.id===UID):r};
+ o.list=async(p,...a)=>fx(p,await db.list(p,...a));
+ o.onList=(p,w,cb,er)=>db.onList(p,w,l=>cb(fx(p,l)),er);
+ return o}
 function localWrap(real){const M=new Map(),subs=new Set(),isL=p=>typeof p==="string"&&/(^|\/)loc_[a-z0-9]+(\/|$)/.test(p),par=p=>p.split("/").slice(0,-1).join("/"),cl=x=>x==null?x:JSON.parse(JSON.stringify(x)),
  fire=()=>setTimeout(()=>subs.forEach(f=>{try{f()}catch(e){}}),0),
  row=k=>({...cl(M.get(k)),id:k.split("/").pop()}),
@@ -4920,7 +4931,7 @@ function srOpen(q,pl){const M=srModel(q,pl),e=esc,sec=ms=>ms==null?"–":(ms/100
 ACT.srview=async d=>{try{const q=await DB.get("quizzes/"+d.id);if(!q){toast("Không tìm thấy phiên này.");return}const pl=q.hostMode?[]:await DB.list(`quizzes/${d.id}/pl`);srOpen(q,pl)}catch(e){alert(authErr(e))}};
 
 /* ===== Khởi động ===== */
-(function(){try{DB=localWrap(window.__MOCK?window.__MOCK():fbAdapter())}catch(e){$("app").innerHTML='<div class="wrap narrow"><div class="panel"><b>Không tải được Firebase.</b><p class="note">'+esc(e.message)+'</p></div></div>';return}
+(function(){try{DB=resWrap(localWrap(window.__MOCK?window.__MOCK():fbAdapter()))}catch(e){$("app").innerHTML='<div class="wrap narrow"><div class="panel"><b>Không tải được Firebase.</b><p class="note">'+esc(e.message)+'</p></div></div>';return}
  lockActs();
  $("app").innerHTML='<div class="wrap narrow"><p class="note" style="text-align:center">Đang tải…</p></div>';DB.onAuth(boot)})();
 window.liveHost=true;window.liveJoin=true;
