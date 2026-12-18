@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoGebra – vẽ hình, đồ thị, hình học</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1b2433}
+#bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 8px;background:#183F69;color:#fff}
+#bar b{font-size:15px;margin-right:4px}
+#bar button,#bar a.b{border:1px solid #ffffff66;background:#ffffff1f;color:#fff;border-radius:8px;padding:5px 10px;font:600 13px system-ui;cursor:pointer;text-decoration:none;white-space:nowrap}
+#bar button:hover,#bar a.b:hover{background:#ffffff3a}#bar button.on{background:#fff;color:#183F69}
+#bar input{flex:1;min-width:150px;max-width:300px;border:0;border-radius:8px;padding:6px 9px;font:14px system-ui}
+#bar .sp{flex:1}
+#wrap{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;position:relative;background:#fff}
+#ggb{position:absolute;inset:0}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:17px;line-height:1.5;background:#fff;z-index:2}
+#msg a{color:#1f6feb;font-weight:700}
+#cr{position:absolute;right:8px;bottom:4px;z-index:3;font-size:12px;background:#ffffffd9;border-radius:6px;padding:2px 7px;pointer-events:auto}
+#cr a{color:#183F69;text-decoration:none;font-weight:600}
+#toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#183F69;color:#fff;padding:8px 16px;border-radius:10px;font-size:14px;display:none;z-index:9}
+</style></head><body>
+<div id="wrap">
+ <div id="bar">
+  <b>📐 GeoGebra</b>
+  <button data-app="geometry" title="Vẽ hình học: điểm, đoạn thẳng, đường tròn, tam giác…">Hình học</button>
+  <button data-app="graphing" title="Vẽ đồ thị hàm số">Đồ thị</button>
+  <button data-app="classic" title="Đủ công cụ: hình học + đồ thị + bảng tính">Đa năng</button>
+  <button data-app="3d" title="Vẽ hình không gian">Hình 3D</button>
+  <input id="lk" placeholder="Dán link hoặc mã bài GeoGebra rồi bấm Mở" aria-label="Link bài GeoGebra">
+  <button id="open">Mở</button>
+  <span class="sp"></span>
+  <button id="png" title="Tải hình đang vẽ thành ảnh PNG để đưa vào slide, phiếu bài tập, đề kiểm tra">📷 Tải ảnh PNG</button>
+  <button id="cp" title="Sao chép hình để dán vào Word / PowerPoint">📋 Sao chép ảnh</button>
+  <button id="sv" title="Lưu bài vẽ về máy (.ggb)">💾 Lưu .ggb</button>
+ </div>
+ <div id="stage"><div id="ggb"></div><div id="msg"></div><div id="cr">Made with <a href="https://www.geogebra.org/" target="_blank" rel="noopener">GeoGebra®</a></div></div>
+</div>
+<div id="toast"></div>
+<script>
+/* Trang GeoGebra dùng chung cho Lớp học và Soạn bài giảng AI.
+   Tham số: app=geometry|graphing|classic|3d  ·  id=mã bài GeoGebra  ·  bar=0 (ẩn thanh công cụ của trang, dùng khi nhúng lên slide cho học sinh) */
+(function(){
+"use strict";
+var Q=new URLSearchParams(location.search),APPS=["geometry","graphing","classic","3d"];
+var app=APPS.indexOf(Q.get("app"))>=0?Q.get("app"):"geometry",mid=cleanId(Q.get("id")||""),api=null,gen=0;
+var $=function(i){return document.getElementById(i)};
+function cleanId(s){s=String(s||"").trim();var m=s.match(/geogebra\.org\/(?:m|material\/show\/id|classic|geometry|graphing|3d|calculator|cas|scientific)\/([A-Za-z0-9]{3,20})/i)||s.match(/ggbm\.at\/([A-Za-z0-9]{3,20})/i);if(m)return m[1];return /^[A-Za-z0-9]{3,20}$/.test(s)?s:""}
+function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},2600)}
+function msg(h){var e=$("msg");if(!h){e.style.display="none";return}e.innerHTML=h;e.style.display="flex"}
+if(Q.get("bar")==="0")$("bar").style.display="none";
+function size(){var s=$("stage");return{w:Math.max(300,s.clientWidth),h:Math.max(240,s.clientHeight)}}
+function mark(){document.querySelectorAll("#bar [data-app]").forEach(function(b){b.classList.toggle("on",b.dataset.app===app&&!mid)})}
+function load(){
+  var my=++gen,sz=size();mark();msg("");
+  $("ggb").innerHTML="";api=null;
+  if(typeof GGBApplet==="undefined"){msg('<div>Chưa tải được GeoGebra (có thể máy đang mất mạng).<br>Cô thử tải lại trang, hoặc <a href="https://www.geogebra.org/'+(mid?"m/"+mid:app)+'" target="_blank" rel="noopener">mở GeoGebra ở tab mới</a>.</div>');return}
+  var p={appName:app,width:sz.w,height:sz.h,showToolBar:true,showAlgebraInput:true,showMenuBar:false,enableRightClick:true,enableShiftDragZoom:true,showResetIcon:false,language:"vi",borderColor:null,errorDialogsActive:false,
+    appletOnLoad:function(a){if(my!==gen)return;api=a;setTimeout(fit,50)}};
+  if(mid)p.material_id=mid;
+  try{var ap=new GGBApplet(p,true);ap.inject("ggb")}catch(e){msg("Không mở được GeoGebra: "+String(e&&e.message||e))}
+}
+function fit(){if(!api||!api.setSize)return;var s=size();try{api.setSize(s.w,s.h)}catch(e){}}
+var rt;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(fit,120)});
+function need(){if(!api){toast("GeoGebra đang tải, cô đợi vài giây nhé.");return false}return true}
+function pngData(){try{var b=api.getPNGBase64(1.5,false,72);return b?"data:image/png;base64,"+b:""}catch(e){return ""}}
+$("png").onclick=function(){if(!need())return;var d=pngData();if(!d){toast("Chưa xuất được ảnh, cô thử lại.");return}var a=document.createElement("a");a.href=d;a.download="hinh-geogebra.png";document.body.appendChild(a);a.click();a.remove();toast("Đã tải ảnh PNG.")};
+$("cp").onclick=function(){if(!need())return;var d=pngData();if(!d){toast("Chưa xuất được ảnh, cô thử lại.");return}
+  try{fetch(d).then(function(r){return r.blob()}).then(function(b){return navigator.clipboard.write([new ClipboardItem({"image/png":b})])}).then(function(){toast("Đã sao chép ảnh. Cô dán (Ctrl+V) vào Word hoặc PowerPoint nhé.")}).catch(function(){toast("Trình duyệt không cho sao chép ảnh, cô bấm “Tải ảnh PNG” nhé.")})}catch(e){toast("Trình duyệt không cho sao chép ảnh, cô bấm “Tải ảnh PNG” nhé.")}};
+$("sv").onclick=function(){if(!need())return;try{api.getBase64(function(b64){var a=document.createElement("a");a.href="data:application/vnd.geogebra.file;base64,"+b64;a.download="bai-ve.ggb";document.body.appendChild(a);a.click();a.remove();toast("Đã lưu file .ggb.")})}catch(e){toast("Chưa lưu được, cô thử lại.")}};
+document.querySelectorAll("#bar [data-app]").forEach(function(b){b.onclick=function(){app=b.dataset.app;mid="";load()}});
+function openLink(){var v=cleanId($("lk").value);if(!v){toast("Cô dán link dạng geogebra.org/m/xxxxxxxx hoặc mã bài nhé.");return}mid=v;load()}
+$("open").onclick=openLink;$("lk").addEventListener("keydown",function(e){if(e.key==="Enter")openLink()});
+window.__ggb={get api(){return api},app:function(){return app},id:function(){return mid},cleanId:cleanId};
+function boot(){var s=document.createElement("script");s.src="https://www.geogebra.org/apps/deployggb.js";s.onload=load;s.onerror=function(){load()};document.head.appendChild(s)}
+if(typeof GGBApplet!=="undefined")load();else boot();
+})();
+</script></body></html>
