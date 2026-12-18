@@ -49,12 +49,22 @@ function msg(h){var e=$("msg");if(!h){e.style.display="none";return}e.innerHTML=
 if(Q.get("bar")==="0")$("bar").style.display="none";
 function size(){var s=$("stage");return{w:Math.max(300,s.clientWidth),h:Math.max(240,s.clientHeight)}}
 function mark(){document.querySelectorAll("#bar [data-app]").forEach(function(b){b.classList.toggle("on",b.dataset.app===app&&!mid)})}
+var CMD=String(Q.get("cmd")||"").split(/[~\n]/).map(function(x){return x.trim().slice(0,160)}).filter(Boolean).slice(0,60);
+/* Lệnh dựng hình từ Soạn bài giảng AI: chạy từng lệnh, ẩn nhãn đoạn/đường, ghi chú (SetCaption) thì hiện, rồi căn khung đúng tỉ lệ */
+function runCmd(c){if(!api)return;var cap={},i,n;
+  for(i=0;i<c.length;i++){try{api.evalCommand(c[i]);var m=c[i].match(/^SetCaption\(\s*([A-Za-z_][\w']*)/);if(m){cap[m[1]]=1;api.evalCommand("ShowLabel("+m[1]+",true)");api.evalCommand("SetLabelMode("+m[1]+",3)")}}catch(e){}}
+  try{var nm=api.getAllObjectNames(),x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+    for(i=0;i<nm.length;i++){n=nm[i];var t=api.getObjectType(n);
+      if(t==="point"){var x=api.getXcoord(n),y=api.getYcoord(n);if(isFinite(x)&&isFinite(y)){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}
+      else if(!cap[n])api.setLabelVisible(n,false)}
+    if(x1>=x0){var sz=size(),w=Math.max(x1-x0,1e-3),h=Math.max(y1-y0,1e-3),px=w*0.22+0.3,py=h*0.22+0.3;x0-=px;x1+=px;y0-=py;y1+=py;w=x1-x0;h=y1-y0;var r=sz.w/sz.h;if(w/h<r){var nw=h*r;x0-=(nw-w)/2;x1=x0+nw}else{var nh=w/r;y0-=(nh-h)/2;y1=y0+nh}api.setCoordSystem(x0,x1,y0,y1)}
+  }catch(e){}}
 function load(){
   var my=++gen,sz=size();mark();msg("");
   $("ggb").innerHTML="";api=null;
   if(typeof GGBApplet==="undefined"){msg('<div>Chưa tải được GeoGebra (có thể máy đang mất mạng).<br>Cô thử tải lại trang, hoặc <a href="https://www.geogebra.org/'+(mid?"m/"+mid:app)+'" target="_blank" rel="noopener">mở GeoGebra ở tab mới</a>.</div>');return}
   var p={appName:app,width:sz.w,height:sz.h,showToolBar:true,showAlgebraInput:true,showMenuBar:false,enableRightClick:true,enableShiftDragZoom:true,showResetIcon:false,language:"vi",borderColor:null,errorDialogsActive:false,
-    appletOnLoad:function(a){if(my!==gen)return;api=a;setTimeout(fit,50)}};
+    appletOnLoad:function(a){if(my!==gen)return;api=a;setTimeout(fit,50);if(CMD.length&&!mid){var c=CMD;CMD=[];setTimeout(function(){runCmd(c)},120)}}};
   if(mid)p.material_id=mid;
   try{var ap=new GGBApplet(p,true);ap.inject("ggb")}catch(e){msg("Không mở được GeoGebra: "+String(e&&e.message||e))}
 }

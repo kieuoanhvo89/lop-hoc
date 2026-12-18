@@ -513,8 +513,9 @@ function figSolid(s) {
 FIGS.solid = figSolid;
 
 /* ===== Hình tương tác: đồ thị kéo thanh trượt (dùng chung cho trình soạn và Lớp học) ===== */
-const vizOn = (f) => !!f && (f.type === "func" || f.type === "solid" || f.type === "widget" || f.type === "frac");
+const vizOn = (f) => !!f && (f.type === "func" || f.type === "solid" || f.type === "widget" || f.type === "frac" || (f.type === "svg" && Array.isArray(f.geo) && f.geo.length > 0));
 function vizMount(box, spec) {
+  if (spec && spec.type === "svg" && Array.isArray(spec.geo)) return vizMountWidget(box, { type: "widget", mod: "geogebra", q: { app: "geometry", cmd: spec.geo.join("~") }, title: spec.title });
   if (spec && spec.type === "widget") return vizMountWidget(box, spec);
   if (spec && spec.type === "solid") return vizMountSolid(box, spec);
   if (spec && spec.type === "frac") return vizMountFrac(box, spec);
@@ -620,6 +621,7 @@ function widgetClean(f) {
   } else if (f.mod === "geogebra") {
     const id = ggbParseId(q.id); if (id) o.id = id;
     if (GGB_APPS.some((x) => x[0] === q.app)) o.app = q.app;
+    const cm = String(q.cmd || "").split(/[~\n]/).map((x) => x.trim().slice(0, 160)).filter(Boolean).slice(0, 60).join("~"); if (cm && cm.length <= 1400) o.cmd = cm;
   }
   const r = { type: "widget", mod: f.mod, q: o };
   if (f.title) r.title = String(f.title).slice(0, 60);
@@ -1011,7 +1013,208 @@ function svgClean(src) {
   return { vb, body };
 }
 const svgPack = (c) => `<svg viewBox="${c.vb.join(" ")}">${c.body}</svg>`;
-function svgSpec(f) { const c = svgClean(f && f.svg); if (!c) return null; const o = { type: "svg", svg: svgPack(c) }; if (f.title) o.title = String(f.title).slice(0, 60); return o; }
+/* ===== Dựng hình bằng lệnh kiểu GeoGebra → SVG (máy tính toán đúng toạ độ, AI chỉ viết lệnh) ===== */
+const GEO_COL = { red: "#E74C3C", blue: "#2F80ED", green: "#27AE60", orange: "#E67E22", black: "#183F69", gray: "#7A8699", grey: "#7A8699", purple: "#8E44AD", pink: "#E84393" };
+function geoLines(t) { return String(t || "").replace(/```[a-z]*/gi, "").split(/\r?\n/).map((x) => x.replace(/\s*(\/\/|#).*$/, "").trim()).filter(Boolean).slice(0, 60).map((x) => x.slice(0, 160)); }
+function geoLex(s) {
+  const out = [], re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)(°)?|([A-Za-z_\u0370-\u03FF][\w']*)|"([^"]*)"|([()=,+\-*\/^]))/y; let m; re.lastIndex = 0;
+  while (re.lastIndex < s.length) {
+    if (/^\s*$/.test(s.slice(re.lastIndex))) break;
+    m = re.exec(s); if (!m) throw new Error("ký tự lạ “" + s.slice(re.lastIndex).trim().charAt(0) + "”");
+    if (m[1] != null) out.push({ t: "n", v: parseFloat(m[1]) * (m[2] ? Math.PI / 180 : 1) });
+    else if (m[3] != null) out.push({ t: "i", v: m[3] }); else if (m[4] != null) out.push({ t: "s", v: m[4] }); else out.push({ t: "o", v: m[5] });
+  }
+  return out;
+}
+function geoParse(line) {
+  const tk = geoLex(line); let p = 0, name = null;
+  if (tk.length > 2 && tk[0].t === "i" && tk[1].t === "o" && tk[1].v === "=") { name = tk[0].v; p = 2; }
+  const pk = () => tk[p], nx = () => tk[p++], isO = (v) => pk() && pk().t === "o" && pk().v === v;
+  function prim() {
+    const t = nx(); if (!t) throw new Error("thiếu giá trị");
+    if (t.t === "n") return { k: "num", v: t.v }; if (t.t === "s") return { k: "str", v: t.v };
+    if (t.t === "i") { if (isO("(")) { nx(); const a = []; if (!isO(")")) { a.push(add()); while (isO(",")) { nx(); a.push(add()); } } if (!isO(")")) throw new Error("thiếu dấu )"); nx(); return { k: "call", f: t.v, a }; } return { k: "id", v: t.v }; }
+    if (t.v === "(") { const x = add(); if (isO(",")) { nx(); const y = add(); if (!isO(")")) throw new Error("thiếu dấu )"); nx(); return { k: "pt", x, y }; } if (!isO(")")) throw new Error("thiếu dấu )"); nx(); return x; }
+    throw new Error("không hiểu “" + t.v + "”");
+  }
+  function pow() { const b = prim(); if (isO("^")) { nx(); return { k: "bin", op: "^", l: b, r: un() }; } return b; }
+  function un() { if (isO("-")) { nx(); return { k: "neg", e: un() }; } return pow(); }
+  function mul() { let l = un(); while (isO("*") || isO("/")) { const op = nx().v; l = { k: "bin", op, l, r: un() }; } return l; }
+  function add() { let l = mul(); while (isO("+") || isO("-")) { const op = nx().v; l = { k: "bin", op, l, r: mul() }; } return l; }
+  const e = add(); if (p < tk.length) throw new Error("thừa “" + (tk[p].v) + "”"); return { name, e };
+}
+const geoV = { sub: (a, b) => [a[0] - b[0], a[1] - b[1]], add: (a, b) => [a[0] + b[0], a[1] + b[1]], mul: (a, k) => [a[0] * k, a[1] * k], len: (a) => Math.hypot(a[0], a[1]), dot: (a, b) => a[0] * b[0] + a[1] * b[1], cross: (a, b) => a[0] * b[1] - a[1] * b[0], unit: (a) => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; } };
+const geoPt = (o) => { if (!o || o.t !== "p") throw new Error("cần một điểm"); return [o.x, o.y]; };
+const geoNum = (o) => { if (!o || o.t !== "n") throw new Error("cần một số"); return o.v; };
+const geoMkP = (v) => ({ t: "p", x: v[0], y: v[1] });
+const geoMkL = (k, a, b) => { if (geoV.len(geoV.sub(b, a)) < 1e-9) throw new Error("hai điểm trùng nhau"); return { t: "l", k, a, b }; };
+function geoLineIx(l1, l2) {
+  const d1 = geoV.sub(l1.b, l1.a), d2 = geoV.sub(l2.b, l2.a), cr = geoV.cross(d1, d2);
+  if (Math.abs(cr) < 1e-9) throw new Error("hai đường song song, không có giao điểm");
+  const t = geoV.cross(geoV.sub(l2.a, l1.a), d2) / cr, u = geoV.cross(geoV.sub(l2.a, l1.a), d1) / cr, e = 1e-7;
+  const ok = (l, s) => l.k === "line" || (l.k === "ray" && s > -e) || (l.k === "seg" && s > -e && s < 1 + e);
+  if (!ok(l1, t) || !ok(l2, u)) throw new Error("hai đối tượng không cắt nhau (giao điểm nằm ngoài đoạn/tia)");
+  return geoV.add(l1.a, geoV.mul(d1, t));
+}
+function geoLineCircle(l, c, n) {
+  const d = geoV.sub(l.b, l.a), f = geoV.sub(l.a, c.c), A = geoV.dot(d, d), B = 2 * geoV.dot(f, d), C = geoV.dot(f, f) - c.r * c.r, D = B * B - 4 * A * C;
+  if (D < -1e-9) throw new Error("đường thẳng không cắt đường tròn"); const sq = Math.sqrt(Math.max(0, D));
+  const ts = [(-B - sq) / (2 * A), (-B + sq) / (2 * A)].filter((t) => l.k === "line" || (l.k === "ray" ? t > -1e-7 : t > -1e-7 && t < 1 + 1e-7));
+  if (!ts.length) throw new Error("giao điểm nằm ngoài đoạn/tia"); return geoV.add(l.a, geoV.mul(d, ts[Math.min(n - 1, ts.length - 1)]));
+}
+function geoCircCirc(c1, c2, n) {
+  const d = geoV.sub(c2.c, c1.c), L = geoV.len(d); if (L < 1e-9 || L > c1.r + c2.r + 1e-9 || L < Math.abs(c1.r - c2.r) - 1e-9) throw new Error("hai đường tròn không cắt nhau");
+  const a = (c1.r * c1.r - c2.r * c2.r + L * L) / (2 * L), h = Math.sqrt(Math.max(0, c1.r * c1.r - a * a)), u = geoV.unit(d), m = geoV.add(c1.c, geoV.mul(u, a)), w = [-u[1], u[0]];
+  return [geoV.add(m, geoV.mul(w, h)), geoV.add(m, geoV.mul(w, -h))][n === 2 ? 1 : 0];
+}
+function geoClosest(o, p) {
+  if (o.t === "c") { const d = geoV.sub(p, o.c); return geoV.add(o.c, geoV.mul(geoV.unit(d), o.r)); }
+  const d = geoV.sub(o.b, o.a); let t = geoV.dot(geoV.sub(p, o.a), d) / geoV.dot(d, d); if (o.k !== "line") t = Math.max(0, o.k === "seg" ? Math.min(1, t) : t);
+  return geoV.add(o.a, geoV.mul(d, t));
+}
+const geoIgnore = new Set(["setlabelmode", "setlinethickness", "setpointsize", "setpointstyle", "setfixed", "setvisibleinview", "setlayer", "setconditiontoshowobject", "zoomin", "zoomout", "setaxesratio", "showaxes", "showgrid", "setcoordsystem", "setperspective", "setviewdirection", "setcaptions", "settrace", "setvalue", "settooltipmode", "setlabelstyle"]);
+function geoRun(cmds) {
+  const env = Object.create(null), objs = []; let auto = 0;
+  const get = (n) => { if (!(n in env)) { if (n === "pi" || n === "π") return { t: "n", v: Math.PI }; if (n === "true") return { t: "n", v: 1 }; if (n === "false") return { t: "n", v: 0 }; throw new Error("chưa có đối tượng “" + n + "”"); } return env[n].o; };
+  function ev(n, top) {
+    switch (n.k) {
+      case "num": return { t: "n", v: n.v }; case "str": return { t: "s", v: n.v };
+      case "id": return get(n.v);
+      case "pt": return { t: "p", x: geoNum(ev(n.x)), y: geoNum(ev(n.y)) };
+      case "neg": { const a = ev(n.e); if (a.t === "n") return { t: "n", v: -a.v }; if (a.t === "p") return { t: "p", x: -a.x, y: -a.y }; throw new Error("dấu - không hợp lệ"); }
+      case "bin": {
+        const a = ev(n.l), b = ev(n.r);
+        if (a.t === "n" && b.t === "n") return { t: "n", v: n.op === "+" ? a.v + b.v : n.op === "-" ? a.v - b.v : n.op === "*" ? a.v * b.v : n.op === "/" ? a.v / b.v : Math.pow(a.v, b.v) };
+        if (a.t === "p" && b.t === "p" && (n.op === "+" || n.op === "-")) return geoMkP(n.op === "+" ? geoV.add(geoPt(a), geoPt(b)) : geoV.sub(geoPt(a), geoPt(b)));
+        if (a.t === "p" && b.t === "n" && (n.op === "*" || n.op === "/")) return geoMkP(geoV.mul(geoPt(a), n.op === "*" ? b.v : 1 / b.v));
+        if (a.t === "n" && b.t === "p" && n.op === "*") return geoMkP(geoV.mul(geoPt(b), a.v));
+        throw new Error("phép tính không hợp lệ");
+      }
+      case "call": return fn(n.f.toLowerCase(), n.a, top);
+    }
+  }
+  function fn(f, A, top) {
+    const a = A.map((x) => (x.k === "str" ? { t: "s", v: x.v } : ev(x)));
+    const need = (k) => { if (a.length < k) throw new Error(f + ": thiếu tham số"); };
+    switch (f) {
+      case "sqrt": return { t: "n", v: Math.sqrt(geoNum(a[0])) }; case "abs": return { t: "n", v: Math.abs(geoNum(a[0])) };
+      case "sin": return { t: "n", v: Math.sin(geoNum(a[0])) }; case "cos": return { t: "n", v: Math.cos(geoNum(a[0])) }; case "tan": return { t: "n", v: Math.tan(geoNum(a[0])) };
+      case "midpoint": need(1); if (a[0].t === "l") return geoMkP(geoV.mul(geoV.add(a[0].a, a[0].b), 0.5)); need(2); return geoMkP(geoV.mul(geoV.add(geoPt(a[0]), geoPt(a[1])), 0.5));
+      case "distance": case "length": { need(1); if (a[0].t === "l") return { t: "n", v: geoV.len(geoV.sub(a[0].b, a[0].a)) }; need(2); return { t: "n", v: geoV.len(geoV.sub(geoPt(a[0]), geoPt(a[1]))) }; }
+      case "reflect": { need(2); const p = geoPt(a[0]); if (a[1].t === "p") return geoMkP(geoV.sub(geoV.mul(geoPt(a[1]), 2), p)); if (a[1].t === "l") { const q = geoClosest({ t: "l", k: "line", a: a[1].a, b: a[1].b }, p); return geoMkP(geoV.sub(geoV.mul(q, 2), p)); } throw new Error("Reflect: cần điểm hoặc đường thẳng"); }
+      case "dilate": { need(2); const c = a[2] ? geoPt(a[2]) : [0, 0]; return geoMkP(geoV.add(c, geoV.mul(geoV.sub(geoPt(a[0]), c), geoNum(a[1])))); }
+      case "rotate": { need(2); const c = a[2] ? geoPt(a[2]) : [0, 0], g = geoNum(a[1]), v = geoV.sub(geoPt(a[0]), c); return geoMkP(geoV.add(c, [v[0] * Math.cos(g) - v[1] * Math.sin(g), v[0] * Math.sin(g) + v[1] * Math.cos(g)])); }
+      case "translate": { need(2); return geoMkP(geoV.add(geoPt(a[0]), geoPt(a[1]))); }
+      case "closestpoint": { need(2); if (a[0].t === "p") return geoMkP(geoClosest(a[1], geoPt(a[0]))); return geoMkP(geoClosest(a[0], geoPt(a[1]))); }
+      case "intersect": {
+        need(2); const n = a[2] ? Math.round(geoNum(a[2])) : 1, x = a[0], y = a[1];
+        if (x.t === "l" && y.t === "l") return geoMkP(geoLineIx(x, y)); if (x.t === "l" && y.t === "c") return geoMkP(geoLineCircle(x, y, n)); if (x.t === "c" && y.t === "l") return geoMkP(geoLineCircle(y, x, n)); if (x.t === "c" && y.t === "c") return geoMkP(geoCircCirc(x, y, n));
+        throw new Error("Intersect: chỉ hỗ trợ đường thẳng/đoạn/tia và đường tròn");
+      }
+      case "segment": need(2); return geoMkL("seg", geoPt(a[0]), geoPt(a[1]));
+      case "ray": need(2); return geoMkL("ray", geoPt(a[0]), geoPt(a[1]));
+      case "line": { need(2); if (a[1].t === "l") return geoMkL("line", geoPt(a[0]), geoV.add(geoPt(a[0]), geoV.sub(a[1].b, a[1].a))); return geoMkL("line", geoPt(a[0]), geoPt(a[1])); }
+      case "parallelline": case "parallel": { need(2); const p = a[0].t === "p" ? a[0] : a[1], l = a[0].t === "l" ? a[0] : a[1]; return geoMkL("line", geoPt(p), geoV.add(geoPt(p), geoV.sub(l.b, l.a))); }
+      case "perpendicularline": case "perpendicular": { need(2); const p = a[0].t === "p" ? a[0] : a[1], l = a[0].t === "l" ? a[0] : a[1], d = geoV.sub(l.b, l.a); return geoMkL("line", geoPt(p), geoV.add(geoPt(p), [-d[1], d[0]])); }
+      case "perpendicularbisector": { let p, q; if (a[0].t === "l") { p = a[0].a; q = a[0].b; } else { need(2); p = geoPt(a[0]); q = geoPt(a[1]); } const m = geoV.mul(geoV.add(p, q), 0.5), d = geoV.sub(q, p); return geoMkL("line", m, geoV.add(m, [-d[1], d[0]])); }
+      case "anglebisector": { need(3); const b = geoPt(a[1]), u = geoV.unit(geoV.sub(geoPt(a[0]), b)), w = geoV.unit(geoV.sub(geoPt(a[2]), b)); let d = geoV.add(u, w); if (geoV.len(d) < 1e-9) d = [-u[1], u[0]]; return geoMkL("line", b, geoV.add(b, d)); }
+      case "circle": {
+        need(2); if (a.length >= 3 && a[2].t === "p") { const P = geoPt(a[0]), Q = geoPt(a[1]), R = geoPt(a[2]), d = 2 * (P[0] * (Q[1] - R[1]) + Q[0] * (R[1] - P[1]) + R[0] * (P[1] - Q[1])); if (Math.abs(d) < 1e-9) throw new Error("ba điểm thẳng hàng"); const s = (v) => v[0] * v[0] + v[1] * v[1], ux = (s(P) * (Q[1] - R[1]) + s(Q) * (R[1] - P[1]) + s(R) * (P[1] - Q[1])) / d, uy = (s(P) * (R[0] - Q[0]) + s(Q) * (P[0] - R[0]) + s(R) * (Q[0] - P[0])) / d; return { t: "c", c: [ux, uy], r: Math.hypot(P[0] - ux, P[1] - uy) }; }
+        const c = geoPt(a[0]); return { t: "c", c, r: a[1].t === "p" ? geoV.len(geoV.sub(geoPt(a[1]), c)) : geoNum(a[1]) };
+      }
+      case "polygon": { need(3); return { t: "g", pts: a.map(geoPt) }; }
+      case "angle": { need(3); const v = geoPt(a[1]); return { t: "a", v, p: geoPt(a[0]), q: geoPt(a[2]) }; }
+      case "setcaption": { need(2); const o = ref(A[0]); o.caption = a[1].t === "s" ? a[1].v : String(a[1].v); o.showCap = true; return null; }
+      case "setdecoration": { need(2); ref(A[0]).deco = Math.max(0, Math.min(3, Math.round(geoNum(a[1])))); return null; }
+      case "setlinestyle": { need(2); ref(A[0]).dash = geoNum(a[1]) > 0; return null; }
+      case "setcolor": { need(2); const o = ref(A[0]); if (a[1].t === "s") { const k = a[1].v.toLowerCase(), c = GEO_COL[k]; if (c) o.color = c; else if (/^#[0-9a-f]{6}$/i.test(a[1].v)) o.color = a[1].v; } else if (a.length >= 4) { const h = (v) => ("0" + Math.max(0, Math.min(255, Math.round(geoNum(v) * (geoNum(v) <= 1 ? 255 : 1)))).toString(16)).slice(-2); o.color = "#" + h(a[1]) + h(a[2]) + h(a[3]); } return null; }
+      case "showlabel": { need(2); ref(A[0]).noLabel = !(geoNum(a[1]) > 0); return null; }
+      case "setfilling": { need(2); ref(A[0]).fill = geoNum(a[1]); return null; }
+      case "true": return { t: "n", v: 1 }; case "false": return { t: "n", v: 0 };
+      default:
+        if (geoIgnore.has(f)) return null;
+        throw new Error("lệnh “" + f + "” chưa hỗ trợ");
+    }
+  }
+  function ref(n) { if (n.k !== "id") throw new Error("cần tên đối tượng"); if (!(n.v in env)) throw new Error("chưa có đối tượng “" + n.v + "”"); return env[n.v]; }
+  cmds.forEach((line, i) => {
+    try {
+      const { name, e } = geoParse(line); let v;
+      if (e.k === "id" && !name) { throw new Error("chưa rõ lệnh"); }
+      v = ev(e, true); if (!v) return;
+      if (v.t === "n" || v.t === "s") { if (name) env[name] = { o: v, name, hidden: true }; return; }
+      const nm = name || ("_o" + ++auto), rec = { o: v, name: nm, hidden: false, auto: !name && v.t !== "p" };
+      if (!name && v.t === "p") rec.auto = true; env[nm] = rec; objs.push(rec);
+    } catch (err) { throw new Error("Dòng " + (i + 1) + " (" + line.slice(0, 60) + "): " + err.message); }
+  });
+  return objs;
+}
+function geoBuild(cmds) {
+  const objs = geoRun(cmds), W = 600, esc2 = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const pts = [];
+  objs.forEach((r) => { const o = r.o; if (o.t === "p") pts.push([o.x, o.y]); else if (o.t === "l") { pts.push(o.a, o.b); } else if (o.t === "g") o.pts.forEach((p) => pts.push(p)); else if (o.t === "c") { pts.push([o.c[0] - o.r, o.c[1] - o.r], [o.c[0] + o.r, o.c[1] + o.r]); } else if (o.t === "a") pts.push(o.v, o.p, o.q); });
+  if (!pts.length) throw new Error("chưa có điểm hay hình nào để vẽ");
+  let x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
+  if (x1 - x0 < 1e-6) { x0 -= 1; x1 += 1; } if (y1 - y0 < 1e-6) { y0 -= 1; y1 += 1; }
+  const bw = x1 - x0, bh = y1 - y0, sc = Math.min(500 / bw, 340 / bh), H = Math.round(Math.max(220, bh * sc + 110)), ox = (W - bw * sc) / 2, oy = (H - bh * sc) / 2;
+  const P = (p) => [ox + (p[0] - x0) * sc, H - oy - (p[1] - y0) * sc];
+  const f1 = (v) => (+v.toFixed(1)).toString();
+  const ink = "#183F69", segsPx = [], labels = [];
+  let body = "";
+  const cl = (l) => { // đoạn/tia/đường thẳng → [P1,P2] theo px, cắt khung
+    const a = P(l.a), b = P(l.b); if (l.k === "seg") return [a, b];
+    const d = [b[0] - a[0], b[1] - a[1]], bx = [16, W - 16, 16, H - 16]; let t0 = l.k === "ray" ? 0 : -1e9, t1 = 1e9;
+    for (const [p, q, lo, hi] of [[-d[0], a[0] - bx[0], 0, 0], [d[0], bx[1] - a[0], 0, 0], [-d[1], a[1] - bx[2], 0, 0], [d[1], bx[3] - a[1], 0, 0]]) { if (Math.abs(p) < 1e-9) { if (q < 0) return null; } else { const r = q / p; if (p < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r); } }
+    if (t0 > t1) return null; return [[a[0] + d[0] * t0, a[1] + d[1] * t0], [a[0] + d[0] * t1, a[1] + d[1] * t1]];
+  };
+  const col = (r) => r.color || ink, dash = (r) => (r.dash ? ' stroke-dasharray="7 5"' : "");
+  objs.filter((r) => r.o.t === "g").forEach((r) => { const q = r.o.pts.map(P); body += `<polygon points="${q.map((p) => f1(p[0]) + "," + f1(p[1])).join(" ")}" fill="${r.fill > 0 ? "#DCEBFF" : "none"}" fill-opacity="${r.fill > 0 ? Math.min(1, r.fill + 0.2) : 0}" stroke="${col(r)}" stroke-width="2.4" stroke-linejoin="round"${dash(r)}/>`; q.forEach((p, i) => segsPx.push([p, q[(i + 1) % q.length]])); });
+  objs.filter((r) => r.o.t === "c").forEach((r) => { const c = P(r.o.c); body += `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${f1(r.o.r * sc)}" fill="none" stroke="${col(r)}" stroke-width="2.4"${dash(r)}/>`; });
+  objs.filter((r) => r.o.t === "l").forEach((r) => { const s = cl(r.o); if (!s) return; body += `<line x1="${f1(s[0][0])}" y1="${f1(s[0][1])}" x2="${f1(s[1][0])}" y2="${f1(s[1][1])}" stroke="${col(r)}" stroke-width="2.4" stroke-linecap="round"${dash(r)}/>`; segsPx.push(s); r.px = s; });
+  /* góc: cung / ô vuông + ghi chú */
+  objs.filter((r) => r.o.t === "a").forEach((r) => {
+    const V = P(r.o.v), p = P(r.o.p), q = P(r.o.q), v1 = [p[0] - V[0], p[1] - V[1]], v2 = [q[0] - V[0], q[1] - V[1]], l1 = Math.hypot(...v1), l2 = Math.hypot(...v2); if (l1 < 1 || l2 < 1) return;
+    const a1 = Math.atan2(v1[1], v1[0]); let dl = Math.atan2(v2[1], v2[0]) - a1; while (dl > Math.PI) dl -= 2 * Math.PI; while (dl <= -Math.PI) dl += 2 * Math.PI;
+    const c = col(r), u = [v1[0] / l1, v1[1] / l1], w = [v2[0] / l2, v2[1] / l2], right = Math.abs(Math.abs(dl) - Math.PI / 2) < 0.02, rad = Math.min(26, 0.4 * Math.min(l1, l2));
+    if (right) { const s = Math.min(15, 0.4 * Math.min(l1, l2)), A = [V[0] + u[0] * s, V[1] + u[1] * s], B = [A[0] + w[0] * s, A[1] + w[1] * s], C = [V[0] + w[0] * s, V[1] + w[1] * s]; body += `<polyline points="${[A, B, C].map((x) => f1(x[0]) + "," + f1(x[1])).join(" ")}" fill="none" stroke="${c}" stroke-width="1.8"/>`; }
+    else { const n = Math.max(1, r.deco || 1); for (let k = 0; k < n; k++) { const R = rad + k * 4, s1 = [V[0] + Math.cos(a1) * R, V[1] + Math.sin(a1) * R], s2 = [V[0] + Math.cos(a1 + dl) * R, V[1] + Math.sin(a1 + dl) * R]; body += `<path d="M${f1(s1[0])} ${f1(s1[1])} A${f1(R)} ${f1(R)} 0 0 ${dl > 0 ? 1 : 0} ${f1(s2[0])} ${f1(s2[1])}" fill="none" stroke="${c}" stroke-width="1.8"/>`; } }
+    if (r.caption) { const mid = a1 + dl / 2, dist = Math.max(rad + 18, Math.abs(dl) < 0.7 ? 46 : 34); const tx = V[0] + Math.cos(mid) * dist, ty = V[1] + Math.sin(mid) * dist; body += `<text x="${f1(tx)}" y="${f1(ty + 5)}" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" fill="${r.color || "#C0392B"}">${esc2(r.caption)}</text>`; }
+  });
+  /* vạch bằng nhau + ghi chú độ dài */
+  const cen = (() => { const q = objs.filter((r) => r.o.t === "p").map((r) => P([r.o.x, r.o.y])); return q.length ? [q.reduce((s, p) => s + p[0], 0) / q.length, q.reduce((s, p) => s + p[1], 0) / q.length] : [W / 2, H / 2]; })();
+  objs.filter((r) => r.o.t === "l").forEach((r) => {
+    const s = r.px; if (!s) return; const m = [(s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2], d = [s[1][0] - s[0][0], s[1][1] - s[0][1]], L = Math.hypot(...d) || 1, u = [d[0] / L, d[1] / L], nrm = [-u[1], u[0]];
+    const n = r.deco || 0; for (let k = 0; k < n; k++) { const off = (k - (n - 1) / 2) * 6, c = [m[0] + u[0] * off, m[1] + u[1] * off]; body += `<line x1="${f1(c[0] - nrm[0] * 6)}" y1="${f1(c[1] - nrm[1] * 6)}" x2="${f1(c[0] + nrm[0] * 6)}" y2="${f1(c[1] + nrm[1] * 6)}" stroke="${col(r)}" stroke-width="2"/>`; }
+    if (r.caption) { const sd = (cen[0] - m[0]) * nrm[0] + (cen[1] - m[1]) * nrm[1] > 0 ? -1 : 1, tx = m[0] + nrm[0] * 16 * sd, ty = m[1] + nrm[1] * 16 * sd; body += `<text x="${f1(tx)}" y="${f1(ty + 5)}" text-anchor="middle" font-size="16" font-family="Arial,sans-serif" fill="${r.color || "#C0392B"}">${esc2(r.caption)}</text>`; }
+  });
+  /* điểm + nhãn (tránh đè nét và nhãn khác) */
+  const placed = [], P2 = objs.filter((r) => r.o.t === "p");
+  P2.forEach((r) => { const p = P([r.o.x, r.o.y]); r.px = p; });
+  P2.forEach((r) => {
+    const p = r.px, txt = r.caption && r.showCap ? r.caption : r.name.replace(/^_o\d+$/, ""), w = Math.max(14, txt.length * 13);
+    body += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="3.6" fill="${col(r)}"/>`;
+    if (r.noLabel || r.auto || !txt) return;
+    const out = Math.atan2(p[1] - cen[1], p[0] - cen[0]); let best = null;
+    for (let k = 0; k < 16; k++) {
+      const ang = k * Math.PI / 8, da = Math.abs(((ang - out + Math.PI * 3) % (Math.PI * 2)) - Math.PI), dist = 15 + w / 2 * Math.abs(Math.cos(ang)) * 0.9, c = [p[0] + Math.cos(ang) * dist, p[1] + Math.sin(ang) * dist - 2]; let sc2 = (Math.PI - da) * 4;
+      sc2 = Math.abs(((ang - out + Math.PI * 3) % (Math.PI * 2)) - Math.PI); sc2 = (Math.PI - sc2) * 6;
+      segsPx.forEach(([a, b]) => { const dd = [b[0] - a[0], b[1] - a[1]], L2 = dd[0] * dd[0] + dd[1] * dd[1] || 1; let t = ((c[0] - a[0]) * dd[0] + (c[1] - a[1]) * dd[1]) / L2; t = Math.max(0, Math.min(1, t)); const dx = a[0] + dd[0] * t - c[0], dy = a[1] + dd[1] * t - c[1], d = Math.hypot(dx, dy); if (d < 12 + w / 4) sc2 += (12 + w / 4 - d) * 7; });
+      P2.forEach((o) => { if (o !== r && Math.hypot(o.px[0] - c[0], o.px[1] - c[1]) < 16) sc2 += 40; });
+      placed.forEach((b) => { if (Math.abs(b[0] - c[0]) < (b[2] + w) / 2 && Math.abs(b[1] - c[1]) < 18) sc2 += 60; });
+      if (c[0] - w / 2 < 4 || c[0] + w / 2 > W - 4 || c[1] < 14 || c[1] > H - 8) sc2 += 80;
+      if (!best || sc2 < best.s) best = { s: sc2, c };
+    }
+    placed.push([best.c[0], best.c[1], w]);
+    body += `<text x="${f1(best.c[0])}" y="${f1(best.c[1] + 7)}" text-anchor="middle" font-size="21" font-weight="bold" font-style="italic" font-family="Times New Roman,serif" fill="${ink}">${esc2(txt)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}">${body}</svg>`;
+}
+function svgSpec(f) {
+  const r = svgSpec0(f);
+  if (r && f && Array.isArray(f.geo)) { const g = f.geo.map((x) => String(x).slice(0, 160)).filter(Boolean).slice(0, 60); if (g.length) r.geo = g; }
+  return r;
+}
+function svgSpec0(f) { const c = svgClean(f && f.svg); if (!c) return null; const o = { type: "svg", svg: svgPack(c) }; if (f.title) o.title = String(f.title).slice(0, 60); return o; }
 function figSvg(s) {
   const c = svgClean(s.svg); if (!c) throw new Error("svg");
   const W = 640, H = Math.max(140, Math.min(900, Math.round((W * c.vb[3]) / c.vb[2])));
@@ -1571,7 +1774,7 @@ ACT.vzopen=d=>{const s=LESSON&&LESSON.slides[+d.i];if(s&&s.fig)vizModal(s.fig,s.
 function slideHtml(i,stp,lv){const s=LESSON.slides[i],th=THEMES[STY]||THEMES.sang;let h=`<div style="position:absolute;inset:0;background:#${th.bg};display:block"></div>`;
  for(const o of layoutSlide({...s,visual:visualOf(s)},th,{idx:i,total:LESSON.slides.length,logo:slideBrand().logo,brand:slideBrand().name})){if(o.fb!=null&&!(lv&&lv.fb&&lv.fb.has(o.fb)))continue;const hide=o.step>=stp&&o.step>=0;
   let css=`left:${o.x/SW*100}%;top:${o.y/SH*100}%;width:${o.w/SW*100}%;height:${o.h/SH*100}%;`;
-  if(o.k==="img"){h+=`<img class="${hide?"h":""}"${o.step>=0?` data-s="${o.step}"`:""} src="${esc(o.src)}" style="${esc(css+(o.round?"border-radius:50%;":""))}">`;if(o.name==="hinh"&&vzOn(s))h+=`<div class="vzb" data-act="vzopen" data-i="${i}" style="left:${(o.x+o.w)/SW*100}%;top:${(o.y+o.h)/SH*100}%">${s.fig.type==="widget"?((WIDGETS[s.fig.mod]||{}).emoji||"🎮")+" Chạm để mở "+esc((WIDGETS[s.fig.mod]||{}).name||"mô-đun"):s.fig.type==="solid"?"🧊 Chạm để xoay hình":s.fig.type==="frac"?"🍕 Chạm để tô và đổi phân số":"🎛 Chạm để kéo thanh trượt"}</div>`;continue}
+  if(o.k==="img"){h+=`<img class="${hide?"h":""}"${o.step>=0?` data-s="${o.step}"`:""} src="${esc(o.src)}" style="${esc(css+(o.round?"border-radius:50%;":""))}">`;if(o.name==="hinh"&&vzOn(s))h+=`<div class="vzb" data-act="vzopen" data-i="${i}" style="left:${(o.x+o.w)/SW*100}%;top:${(o.y+o.h)/SH*100}%">${s.fig.type==="widget"?((WIDGETS[s.fig.mod]||{}).emoji||"🎮")+" Chạm để mở "+esc((WIDGETS[s.fig.mod]||{}).name||"mô-đun"):s.fig.type==="solid"?"🧊 Chạm để xoay hình":s.fig.type==="svg"?"📐 Chạm để kéo hình (GeoGebra)":s.fig.type==="frac"?"🍕 Chạm để tô và đổi phân số":"🎛 Chạm để kéo thanh trượt"}</div>`;continue}
   if(o.fill)css+=`background:#${o.fill};`;if(o.line)css+=`border:${(o.lw||1)*K}cqw solid #${o.line};`;if(o.k==="ellipse")css+="border-radius:50%;";if(o.k==="round")css+="border-radius:1.2cqw;";
   if(o.text!=null){css+=`font-size:${o.fs*K}cqw;color:#${o.c};font-weight:${o.b?700:400};justify-content:${o.al==="c"?"center":o.al==="r"?"flex-end":"flex-start"};align-items:${o.va==="m"?"center":"flex-start"};text-align:${o.al==="c"?"center":o.al==="r"?"right":"left"};`;css+=o.k==="text"?"padding:0;":`padding:${4*K}cqw ${(o.mr||7)*K}cqw ${4*K}cqw ${7*K}cqw;`}
   h+=`<div class="${hide?"h":""}${lv&&lv.opt&&o.opt!=null?" hoptb":""}"${o.step>=0?` data-s="${o.step}"`:""}${lv&&lv.opt&&o.opt!=null?` data-act="hopt" data-i="${o.opt}"`:""} style="${esc(css)}">${o.text!=null?`<span style="display:block;width:100%">${esc(o.text)}</span>`:""}</div>`}
