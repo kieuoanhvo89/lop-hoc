@@ -2948,7 +2948,7 @@ ACT.rptstu=d=>{const D=RP.data,m=D.M.find(x=>x.S.id===d.u);if(!m)return;const n=
   $("rreset").onclick=async()=>{if(!(await askYes("Bỏ hết chỗ đã sửa trong bảng của em "+m.S.name+" và về số liệu tự động?")))return;delete RP.ov[m.S.id];rpOvSave();paint()};
   RP.paintTbl=paint;
   tb.addEventListener("input",e=>{const c=e.target.closest&&e.target.closest("[data-ov]");if(!c)return;const o=RP.ov[m.S.id]||(RP.ov[m.S.id]={}),a=o[c.dataset.aid]||(o[c.dataset.aid]={});a[c.dataset.ov]=c.textContent;c.style.boxShadow="inset 0 0 0 3px #fde68a";$("rreset").style.display="inline-block";rpOvSave()});
-  $("rcpt").onclick=async()=>{const h=rpTblHtml(m,D.ctx,false),tx=rpTblText(m,D.ctx).join("\n");try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([h],{type:"text/html"}),"text/plain":new Blob([tx],{type:"text/plain"})})]);toast("Đã sao chép bảng. Dán vào Gmail/Word sẽ thành bảng.")}catch(e){cpy(tx,"Đã sao chép bảng dạng chữ.")}}}
+  $("rcpt").onclick=async()=>{const qzh=rpQzOn(D.ctx)?'<h3 style="margin:16px 0 6px;font-family:Arial,sans-serif">⚡ Quiz / Game thi đua theo buổi học</h3>'+srTblHtml(m,D.ctx):"",h=rpTblHtml(m,D.ctx,false)+qzh,tx=rpTblText(m,D.ctx).concat(rpQzOn(D.ctx)?["","QUIZ / GAME THI ĐUA THEO BUỔI HỌC"].concat(srTblText(m,D.ctx)):[]).join("\n");try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([h],{type:"text/html"}),"text/plain":new Blob([tx],{type:"text/plain"})})]);toast("Đã sao chép bảng"+(qzh?" (gồm cả bảng Quiz/Game)":"")+". Dán vào Gmail/Word sẽ thành bảng.")}catch(e){cpy(tx,"Đã sao chép bảng dạng chữ.")}}}
  $("rre").onclick=()=>{cm.value=RP.cmt[m.S.id]=autoComment(m,D.ctx)};
  $("rsv").onclick=async()=>{try{await rpSaveNote(m.S.id,nt.value);toast("Đã lưu ghi chú.")}catch(e){alert("Chưa lưu được: "+authErr(e))}};
  $("rcp").onclick=()=>cpy(rpEmail(m,D.ctx,cm.value,nt.value),"Đã sao chép nội dung báo cáo.");
@@ -4186,9 +4186,11 @@ function gmhDone(p){const q=GMH.q,gm=q.game,g=GMH.g,t=GM_GAMES[gm.k].t;if(t==="p
  if(t==="race"||t==="shoot"){if(gm.tn){const ti=GMH.tm[p.id];return ti!=null&&!!(g.ents["t"+ti]||{}).fin}return(p.ok||0)>=gm.tg}return false}
 function gmhAllDone(){if(!GMH||!GMH.g||GMH.q.status!=="run")return false;const on=gmhOnline();return on.length>0&&on.every(gmhDone)}
 function gmhTick(){if(!GMH)return;const q=GMH.q,now=Date.now();if(q.status==="lobby")gmhLobby();else if(q.status==="run"){if(gmhAllDone()){gmForceEnd(GMH.g,true);gmPaint(GMH.g,true);gmhEnd();return}gmhCtl();if(GMH.dirty&&now-GMH.pubAt>=1500){GMH.pubAt=now;GMH.dirty=false;q.gs=gmhGs();q.tm=GMH.tm;DB.update("quizzes/"+q.id,{gs:q.gs,tm:q.tm}).catch(()=>{})}}}
-function gmhRows(){const q=GMH.q,gm=q.game;return Object.values(GMH.pl).map(p=>({id:p.id,n:p.name||"?",ok:p.ok||0,pt:p.pt||0,gl:p.gl||0,k:p.n||0,team:gm.tn&&GMH.tm[p.id]!=null?GMH.tm[p.id]:-1,fin:!gm.tn&&GMH.g&&GMH.g.ents[p.id]?GMH.g.ents[p.id].fin||0:0})).sort((a,b)=>gmhSc(b)-gmhSc(a)||b.ok-a.ok||(a.fin||1e9)-(b.fin||1e9)||a.k-b.k||a.n.localeCompare(b.n))}
+/* số câu đúng / đã trả lời của một em: lấy số lớn nhất giữa bộ đếm, nhật ký từng câu (lg) và số lượt thưởng đã nhận (cl) – để không bị mất câu đúng khi một lần ghi bị trễ/rớt */
+const gmFix=p=>{const lg=Array.isArray(p.lg)?p.lg:[],lo=lg.reduce((a,e)=>a+(e&&e.o?1:0),0),ok=Math.max(p.ok||0,lo,p.cl||0);return{ok,n:Math.max(p.n||0,lg.length,ok)}};
+function gmhRows(){const q=GMH.q,gm=q.game;return Object.values(GMH.pl).map(p=>({id:p.id,n:p.name||"?",ok:gmFix(p).ok,pt:p.pt||0,gl:p.gl||0,k:gmFix(p).n,team:gm.tn&&GMH.tm[p.id]!=null?GMH.tm[p.id]:-1,fin:!gm.tn&&GMH.g&&GMH.g.ents[p.id]?GMH.g.ents[p.id].fin||0:0})).sort((a,b)=>gmhSc(b)-gmhSc(a)||b.ok-a.ok||(a.fin||1e9)-(b.fin||1e9)||a.k-b.k||a.n.localeCompare(b.n))}
 const gmhSc=r=>{const t=GM_GAMES[GMH.q.game.k].t;return t==="pts"?r.pt:t==="pen"?r.gl:0};
-async function gmhEnd(){if(!GMH||GMH.q.status==="end")return;const q=GMH.q,g=GMH.g,rows=gmhRows();q.status="end";q.ended=Date.now();q.np=rows.length;q.gs=gmhGs();q.tm=GMH.tm;
+async function gmhEnd(){if(!GMH||GMH.q.status==="end"||GMH.ending)return;GMH.ending=1;const q=GMH.q,g=GMH.g;try{(await DB.list(`quizzes/${q.id}/pl`)).forEach(x=>{if(GMH)GMH.pl[x.id]=x})}catch(e){}if(!GMH)return;const rows=gmhRows();q.status="end";q.ended=Date.now();q.np=rows.length;q.gs=gmhGs();q.tm=GMH.tm;
  const tt=GM_GAMES[q.game.k].t;q.final=rows.slice(0,100).map(r=>({id:r.id,n:r.n,s:tt==="pts"?r.pt:tt==="pen"?r.gl:r.ok,o:r.ok,k:r.team,t:r.k,pt:r.pt,gl:r.gl,ms:(GMH.pl[r.id]||{}).ms||0}));q.win=gmWinName(g);q.wl=g.lead?1:0;
  try{await DB.update("quizzes/"+q.id,{status:"end",ended:q.ended,np:q.np,gs:q.gs,tm:q.tm,final:q.final,win:q.win,wl:q.wl})}catch(e){toast("Chưa lưu được kết quả: "+authErr(e))}
  if(GMH.live&&H){H.gq=null;hostPush()}gmhRender()}
@@ -4879,8 +4881,12 @@ const srUnit=q=>{const t=q.game&&GM_GAMES[q.game.k]?GM_GAMES[q.game.k].t:"";retu
 function srSum(q){const k=srKind(q),N=srNq(q),u=srUnit(q);
  return(q.final||[]).map(f=>k==="quiz"?{id:f.id,n:f.n,ok:f.ok||0,tot:N,pt:f.s||0,unit:"điểm"}:{id:f.id,n:f.n,ok:f.o||0,tot:f.t!=null?f.t:null,pt:u?(u==="điểm"?f.pt:f.gl)||0:null,unit:u})}
 /* các phiên đã kết thúc của một lớp trong kỳ báo cáo */
+/* sửa lại các phiên game cũ bị thiếu câu đúng: đọc lại bản ghi từng em (đúng/đã trả lời) rồi lưu bổ sung vào kết quả của phiên; mỗi phiên chỉ sửa một lần */
+async function srRepair(q){if(q.hostMode||!q.game||q.fixed||!(q.final||[]).length)return;try{const pl=await DB.list(`quizzes/${q.id}/pl`),by={};pl.forEach(p=>by[p.id]=p);const tt=GM_GAMES[q.game.k]?GM_GAMES[q.game.k].t:"";let ch=false;
+ q.final=q.final.map(f=>{const p=f.id&&by[f.id];if(!p)return f;const g=gmFix(p),o=Math.max(g.ok,f.o||0),t=Math.max(g.n,f.t||0);if(o===(f.o||0)&&t===(f.t||0))return f;ch=true;return{...f,o,t,s:tt==="pts"||tt==="pen"?f.s:o}});
+ q.fixed=1;try{await DB.update("quizzes/"+q.id,ch?{final:q.final,fixed:1}:{fixed:1})}catch(e){}}catch(e){}}
 async function srLoad(cid,rng,A){let L=await DB.list("quizzes",[["teacherId","==",UID],["classId","==",cid]]);
- L=L.filter(q=>q.status==="end"&&(q.final||[]).length);
+ L=L.filter(q=>q.status==="end"&&(q.final||[]).length);await Promise.all(L.map(srRepair));
  if(rng&&rng.aids){const ts=(A||[]).map(a=>a.createdAt||0),lo=Math.min(...ts),hi=Math.max(...ts)+864e5;L=L.filter(q=>q.aid?rng.aids.has(q.aid):(q.createdAt>=lo&&q.createdAt<=hi))}
  else if(rng)L=L.filter(q=>{const d=ymd(q.createdAt||0);return(!rng.from||d>=rng.from)&&(!rng.to||d<=rng.to)});
  return L.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(q=>({id:q.id,kind:srKind(q),title:q.title||"",day:ymd(q.createdAt||0),at:q.createdAt||0,icon:srIcon(q),N:srNq(q),rows:srSum(q)}))}
