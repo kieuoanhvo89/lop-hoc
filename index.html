@@ -1437,7 +1437,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAFACAIAAABC8jL9AA
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const FB_CFG={"apiKey":"AIzaSyA5rsBYJRyrdKZbrTAbo5XN-AB_urSLlSo","authDomain":"lop-toan-co-oanh.firebaseapp.com","projectId":"lop-toan-co-oanh","storageBucket":"lop-toan-co-oanh.firebasestorage.app","messagingSenderId":"681397017588","appId":"1:681397017588:web:348431d89f1b6cc7d837a1"};
-const EMAIL_DOM="hs.lop-co-oanh.app",SEEN_MS=20000,CH=180000;
+const EMAIL_DOM="hs.lop-co-oanh.app",SEEN_MS=10000,CH=180000;
 let DB=null,UID=null,ME=null,SIGNUP_BUSY=false,T={tab:"lop",cid:null};
 const NEUTRAL_LOGO="data:image/svg+xml;base64,"+btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#1f6feb"/><path d="M50 24 14 40l36 16 36-16z" fill="#fff"/><path d="M28 51v14c0 6 10 11 22 11s22-5 22-11V51L50 62z" fill="#fff" opacity=".9"/><rect x="82" y="40" width="3" height="22" rx="1.5" fill="#fde68a"/></svg>');
 let BRAND=null;
