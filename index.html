@@ -4990,9 +4990,9 @@ async function ktRpLoad(cid,rng,A){const L=(RP.ts||[]).filter(t=>t.classId===cid
   ss.forEach(x=>{x.at=x.at||(String(x.id).includes("~")?+String(x.id).split("~")[1]:1);const b=String(x.id).split("~")[0];(mp[b]=mp[b]||[]).push(x)});
   const by={};Object.entries(mp).forEach(([u,l])=>{const sub=l.filter(x=>x.sub),b=txBest(l);by[u]={n:sub.length,doing:l.some(x=>!x.sub),best:b||sub[sub.length-1]||null}});
   const ps=Object.values(by).filter(x=>x.best&&x.best.sc!=null&&x.best.mx).map(x=>x.best.sc/x.best.mx*100);
-  return{id:t.id,title:t.title||"Bài kiểm tra",at:ktDay(t),nq:t.nq||0,tries:+t.tries||1,open:t.status==="open"&&(!t.closeAt||Date.now()<t.closeAt),closeAt:t.closeAt||0,avg:avgOf(ps),nDone:ps.length,by}}))}
+  return{id:t.id,to:t.to||null,title:t.title||"Bài kiểm tra",at:ktDay(t),nq:t.nq||0,tries:+t.tries||1,open:t.status==="open"&&(!t.closeAt||Date.now()<t.closeAt),closeAt:t.closeAt||0,avg:avgOf(ps),nDone:ps.length,by}}))}
 /* kết quả một học sinh: rows theo từng bài kiểm tra */
-function ktFor(KS,stu){const rows=(KS||[]).map(k=>{const r=k.by[stu.id],b=r&&r.best;
+function ktFor(KS,stu){const rows=(KS||[]).filter(k=>!k.to||k.to.includes(stu.id)||k.by[stu.id]).map(k=>{const r=k.by[stu.id],b=r&&r.best;
   let st="none";if(b&&b.sub)st=b.sc==null?"wait":"done";else if(r&&r.doing)st="doing";
   const pct=st==="done"&&b.mx?b.sc/b.mx*100:null;
   return{id:k.id,title:k.title,at:k.at,st,open:k.open,closeAt:k.closeAt,sc:b?b.sc:null,mx:b?b.mx:null,pct,ok:b?b.ok:null,nq:k.nq,n:r?r.n:0,tries:k.tries,pend:b?b.pend||0:0,ms:b&&b.sub?b.sub-(b.st||b.o1||b.sub):0,avg:k.avg}});
