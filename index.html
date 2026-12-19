@@ -1619,6 +1619,24 @@ function wsExamHead(ws, o, code) {
   const x = ws.exam, logo = wsLogoOK(o.logo) ? o.logo : ws.logo, brand = o.brand != null ? o.brand : ws.brand;
   return `<div class="wxh"><div class="wxl">${logo ? `<img src="${logo}" alt="">` : ""}${brand ? `<div>${wsE(brand)}</div>` : ""}</div><div class="wxm"><div class="wxt">${wsE(ws.title)}</div><div class="wxs">${[ws.subject && "Môn: " + ws.subject, ws.grade, ws.topic].filter(Boolean).map(wsE).join(" · ")}</div><div class="wxs">Thời gian làm bài: <b>${x.mins} phút</b> (không kể thời gian phát đề)</div></div>${x.codes > 1 ? `<div class="wxc${code.length > 6 ? " wlg" : ""}"><span>Mã đề</span><b>${wsE(code)}</b></div>` : ""}</div><div class="wxn"><span>Họ và tên: ${o.who ? "<b>" + wsE(o.who) + "</b>" : "………………………………"} &nbsp; Lớp: …………</span><span class="wxpt">Điểm: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/ ${wsPt(x.total)}</span></div>`;
 }
+/* Đo chiều cao thật của từng bài (mm) và sức chứa thật của trang, thay cho ước lượng – tránh bỏ trống cuối trang. Lỗi thì trả null để dùng ước lượng cũ. */
+function wsMeasure(units, head1, head2, footer) {
+  let host = null;
+  try {
+    wsStyle(); const px = 96 / 25.4;
+    host = document.createElement("div"); host.style.cssText = "position:fixed;left:-99999px;top:0;visibility:hidden;pointer-events:none";
+    host.innerHTML = `<style>.wsm .wsp{height:auto!important;overflow:visible!important;margin:0!important;display:block!important}.wsm .wbody{display:block!important}.wsm .wpr{display:block!important}.wsm .wl,.wsm .wnl{display:block!important}</style>
+      <div class="wsm"><div class="wsp"><div class="wbody">${units.map(u => `<div class="wmu">${u.html}</div>`).join("")}</div></div></div>
+      ${wsShell(head1, "", '<div class="wbody"></div>', footer, "x")}${wsShell(head2, "", '<div class="wbody"></div>', footer, "x")}`;
+    document.body.appendChild(host);
+    const hs = [...host.querySelectorAll(".wmu")].map(e => e.offsetHeight / px + 0.6);
+    const pr = host.querySelectorAll(":scope > .wsp");
+    const cap = i => { const b = pr[i] && pr[i].querySelector(".wbody"); return b ? b.clientHeight / px : 0; };
+    const c1 = cap(0) - 2, c2 = cap(1) - 2;
+    if (hs.length !== units.length || hs.some(h => !(h > 0)) || c1 < 80 || c2 < 80) return null;
+    return { h: hs, c1, c2 };
+  } catch (e) { return null; } finally { if (host) host.remove(); }
+}
 function wsExamPaper(ws, k, o) {
   const v = wsVariant(ws, k), code = wsCodeName(ws, k), tag = wsCodeTag(ws, k), units = []; let no = 0, headHtml = "", headH = 0;
   v.types.forEach(t => {
@@ -1628,8 +1646,10 @@ function wsExamPaper(ws, k, o) {
       units.push({ h: h + headH, html: headHtml + `<div class="wpr fx"><div class="wq"><b class="wno">Câu ${no}.</b> ${p.pts ? `<i class="wpt">(${wsPt(p.pts)} điểm)</i> ` : ""}${wsE(p.q).replace(/\n/g, "<br>")}${wsFigHtml(p.fig)}${wsOptsHtml(p.opts)}</div>${L ? `<div class="wl fx" style="height:${L * WS_LN}mm"></div>` : ""}</div>` });
       headHtml = ""; headH = 0; });
   });
-  const pg = wsPack(units, u => u.h, 190, 234), n = pg.length;
-  return pg.map((u, i) => wsShell(i === 0 ? wsExamHead(ws, o, code) : `<div class="wh">${ws.logo || o.logo ? `<img src="${wsLogoOK(o.logo) ? o.logo : ws.logo}" alt="">` : ""}<div class="wm"><div class="wb2">${wsE(ws.title)}</div><div class="wb3">${ws.exam.codes > 1 ? wsE(tag) + " · " : ""}Thời gian: ${ws.exam.mins} phút</div></div><div class="wn">Họ và tên: ${o.who ? "<b>" + wsE(o.who) + "</b>" : "………………………"}</div></div>`, "", `<div class="wbody">${u.map(x => x.html).join("")}</div>`, ws.footer, (ws.exam.codes > 1 ? tag + " · " : "") + `Trang ${i + 1}/${n}`));
+  const head1 = wsExamHead(ws, o, code), head2 = `<div class="wh">${ws.logo || o.logo ? `<img src="${wsLogoOK(o.logo) ? o.logo : ws.logo}" alt="">` : ""}<div class="wm"><div class="wb2">${wsE(ws.title)}</div><div class="wb3">${ws.exam.codes > 1 ? wsE(tag) + " · " : ""}Thời gian: ${ws.exam.mins} phút</div></div><div class="wn">Họ và tên: ${o.who ? "<b>" + wsE(o.who) + "</b>" : "………………………"}</div></div>`;
+  const M = wsMeasure(units, head1, head2, ws.footer);
+  const pg = M ? wsPack(units.map((u, i) => ({ ...u, h: M.h[i] })), u => u.h, M.c1, M.c2) : wsPack(units, u => u.h, 190, 234), n = pg.length;
+  return pg.map((u, i) => wsShell(i === 0 ? head1 : head2, "", `<div class="wbody">${u.map(x => x.html).join("")}</div>`, ws.footer, (ws.exam.codes > 1 ? tag + " · " : "") + `Trang ${i + 1}/${n}`));
 }
 function wsExamKey(ws, k, o) {
   const v = wsVariant(ws, k), code = wsCodeName(ws, k), tag = wsCodeTag(ws, k), items = []; let no = 0;
