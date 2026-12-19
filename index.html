@@ -2413,9 +2413,9 @@ const isCoOanh=()=>!!(ME&&ME.emailjs&&ME.emailjs.s==="service_j3ofeni");
 const brand=()=>(ME&&ME.brand)||(isCoOanh()?"Lớp Toán tư duy cô Oanh":"Lớp của "+(ME?ME.name:""));
 const signer=()=>(ME&&ME.sign)||(isCoOanh()?"Cô Oanh – Lớp Toán tư duy":(ME?ME.name:""));
 const APPS_RE=/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/;
-async function sendViaScript(cfg,p){const r=await fetch(cfg.u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({to:p.to,subject:p.subject,message:p.message,from:p.brand||brand(),fn:p.fn||"bai-lam.pdf",pdf:p.pdf})});let j=null;try{j=await r.json()}catch(e){}
+async function sendViaScript(cfg,p){const r=await fetch(cfg.u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({to:p.to,subject:p.subject,message:p.message,from:p.brand||brand(),fn:p.fn||"bai-lam.pdf",pdf:p.pdf,...(p.files&&p.files.length?{files:p.files,html:p.html||""}:{})})});let j=null;try{j=await r.json()}catch(e){}
  if(!j||!j.ok)throw new Error(j&&j.err?("Apps Script: "+j.err):"Apps Script không trả lời đúng (cô kiểm tra địa chỉ và quyền “Anyone”)")}
-async function sendMail(cfg,p){if(p.pdf&&cfg.u&&APPS_RE.test(cfg.u)){try{await sendViaScript(cfg,p);return{pdf:true}}catch(e){if(!(cfg.s&&cfg.t&&cfg.k))throw e;p={...p,message:p.message2||p.message,pdf:""};const R=await sendMail(cfg,p);return{pdf:false,err:String(e.message||e).slice(0,90),...R}}}
+async function sendMail(cfg,p){if(p.pdf&&cfg.u&&APPS_RE.test(cfg.u)){try{await sendViaScript(cfg,p);return{pdf:true}}catch(e){if(!(cfg.s&&cfg.t&&cfg.k))throw e;p={...p,message:p.message2||p.message,pdf:"",files:null};const R=await sendMail(cfg,p);return{pdf:false,err:String(e.message||e).slice(0,90),...R}}}
  await sendMailJs(cfg,p);return{pdf:false}}
 async function sendMailJs(cfg,p){const r=await fetch("https://api.emailjs.com/api/v1.0/email/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({service_id:cfg.s,template_id:cfg.t,user_id:cfg.k,template_params:{to_email:p.to,subject:p.subject,message:p.message,message_html:p.html||("<div style=\"white-space:pre-wrap\">"+esc(p.message)+"</div>"),student_name:p.name||"",from_name:p.brand||brand()}})});if(!r.ok)throw new Error((await r.text()).slice(0,160)||"Không gửi được email")}
 const appUrl=()=>location.href.split("?")[0].split("#")[0];
@@ -2944,11 +2944,14 @@ ACT.rptstu=d=>{const D=RP.data,m=D.M.find(x=>x.S.id===d.u);if(!m)return;const n=
  <label class="l">Nhận xét tự động (thầy/cô sửa tự do trước khi gửi)</label><textarea id="rcm" style="min-height:150px">${esc(RP.cmt[m.S.id])}</textarea>
  <div class="row" style="margin-top:6px"><button class="sec sm" id="rre">↻ Tạo lại nhận xét tự động</button></div>
  <label class="l">📝 Ghi chú riêng của giáo viên (lưu lại; sẽ kèm vào thư cho phụ huynh)</label><textarea id="rnt" placeholder="VD: Em hay mất tập trung đầu giờ; nhờ phụ huynh nhắc em ôn lại phần phân số…">${esc(n.text||"")}</textarea>
+ <label class="l">📎 Tệp đính kèm gửi phụ huynh (không bắt buộc) – VD bản chụp/scan bài kiểm tra tự luận của em</label><div class="row" style="gap:6px;align-items:center"><button class="sec sm" id="rfadd">📎 Chọn tệp PDF/ảnh…</button><input type="file" id="rfin" accept=".pdf,application/pdf,.jpg,.jpeg,.png,image/jpeg,image/png" multiple style="display:none"><span id="rflist" class="grow">${rpFileChips(m.S.id,"rpfdel")}</span></div><p class="note" id="rfnote" style="margin:2px 0 0">Tối đa 5 tệp, mỗi tệp ≤ 8 MB, tổng ≤ 10 MB; ảnh chụp lớn được tự thu nhỏ. Thư kèm tệp gửi từ Gmail của cô qua Apps Script (tối đa 80 thư/ngày).</p>
  <div class="row" style="margin-top:10px"><button class="sm" id="rsv">Lưu ghi chú</button><button class="sm" id="rsd" ${m.S.parentEmail&&mailCfg()?"":"disabled"}>✉ Gửi email cho phụ huynh</button><button class="sec sm" id="rcp">📋 Sao chép (gửi qua Zalo…)</button></div>
  <p class="note" style="margin:6px 0 0">💡 Thư phụ huynh nhận được hiện <b>bảng đẹp</b> khi mẫu nội dung trong EmailJS dùng <code>{{{message_html}}}</code>. Web đang gửi bằng mẫu có mã <b>${esc((mailCfg()||{}).t||"(chưa cài)")}</b> – cô sửa đúng mẫu mang mã này. Nếu phụ huynh thấy thư toàn chữ từng dòng thì cô sửa mẫu một lần: <button class="sec sm" data-act="cpytpl">📋 Chép mẫu mới</button> → vào <a class="lk" href="https://dashboard.emailjs.com/admin/templates" target="_blank" rel="noopener">EmailJS → Email Templates</a> → mở mẫu đang dùng → Edit Content → Code Editor → xóa hết, dán mẫu → Apply → Save. Bấm “Gửi thử” ở phần cài đặt email để kiểm tra.</p>
  <p class="note" id="rmsg">${m.S.parentEmail?"Email phụ huynh: "+esc(m.S.parentEmail):"Em chưa có email phụ huynh – thêm ở tab Lớp học → Sửa."}${mailCfg()?"":" Chưa cài EmailJS nên chưa gửi email được."}${n.last?" Lần gửi gần nhất: "+fmtD(n.last.at)+" ("+esc(n.last.label)+")":""}</p>`);
  o.querySelector(".box").style.maxWidth="860px";o.querySelector(".box").style.width="95vw";
  const cm=$("rcm"),nt=$("rnt");cm.oninput=()=>RP.cmt[m.S.id]=cm.value;
+ RP.paintFiles=()=>{const e=$("rflist");if(e)e.innerHTML=rpFileChips(m.S.id,"rpfdel")};
+ $("rfadd").onclick=()=>$("rfin").click();$("rfin").onchange=async e=>{const fs=e.target.files;if(!fs||!fs.length)return;$("rfnote").textContent="Đang đọc tệp…";const er=await rpAddFiles(m.S.id,fs);e.target.value="";RP.paintFiles();$("rfnote").textContent=er?"⚠ Chưa thêm được: "+er:"✓ Đã thêm. Tệp sẽ gửi kèm khi cô bấm “✉ Gửi email cho phụ huynh”."};
  const tb=$("rtb");if(tb){RP.edit=false;RP.curId=m.S.id;
   const paint=()=>{tb.innerHTML=rpTblHtml(m,D.ctx,RP.edit);$("redit").textContent=RP.edit?"✔ Xong sửa":"✏ Sửa bảng";$("redit").classList.toggle("go",RP.edit);$("rreset").style.display=RP.edit&&RP.ov[m.S.id]?"inline-block":"none";$("rednote").textContent=RP.edit?"Đang sửa: bấm vào ô có viền cam để gõ lại nội dung. Ô đã sửa có nền vàng nhạt. Sửa xong bấm “✔ Xong sửa”.":"Bấm “✏ Sửa bảng” để sửa trực tiếp bất kỳ ô nào, đổi tên bài, hoặc bỏ một dòng khỏi báo cáo của em này. Chỗ sửa được lưu trên máy này và đi kèm email, bản sao chép, CSV."};
   $("redit").onclick=()=>{RP.edit=!RP.edit;paint()};
@@ -2959,20 +2962,27 @@ ACT.rptstu=d=>{const D=RP.data,m=D.M.find(x=>x.S.id===d.u);if(!m)return;const n=
  $("rre").onclick=()=>{cm.value=RP.cmt[m.S.id]=autoComment(m,D.ctx)};
  $("rsv").onclick=async()=>{try{await rpSaveNote(m.S.id,nt.value);toast("Đã lưu ghi chú.")}catch(e){alert("Chưa lưu được: "+authErr(e))}};
  $("rcp").onclick=()=>cpy(rpEmail(m,D.ctx,cm.value,nt.value),"Đã sao chép nội dung báo cáo.");
- $("rsd").onclick=async()=>{if(!needLic())return;const b=$("rsd");b.disabled=true;try{const msg=rpEmail(m,D.ctx,cm.value,nt.value);await sendMail(mailCfg(),{to:m.S.parentEmail,name:m.S.name,subject:"["+brand()+"] Báo cáo học tập của "+given(m.S.name)+" – "+D.ctx.label,message:msg,html:rpEmailHtml(m,D.ctx,cm.value,nt.value)});await rpSaveNote(m.S.id,nt.value,{last:{at:Date.now(),label:D.ctx.label}});$("rmsg").textContent="✓ Đã gửi email cho phụ huynh lúc "+fmtD(Date.now())+".";rpRender()}catch(e){alert("Chưa gửi được: "+(e.message||e));b.disabled=false}}};
+ $("rsd").onclick=async()=>{if(!needLic())return;const b=$("rsd");b.disabled=true;try{const fl=rpFiles(m.S.id),fe=await rpFileCheck(fl);if(fe){alert(fe);b.disabled=false;return}if(fl.length)$("rmsg").textContent="Đang gửi kèm "+fl.length+" tệp…";const msg=rpEmail(m,D.ctx,cm.value,nt.value);const R=await sendMail(mailCfg(),{to:m.S.parentEmail,name:m.S.name,subject:"["+brand()+"] Báo cáo học tập của "+given(m.S.name)+" – "+D.ctx.label,message:msg,html:rpEmailHtml(m,D.ctx,cm.value,nt.value),...rpFileArg(fl)})||{};await rpSaveNote(m.S.id,nt.value,{last:{at:Date.now(),label:D.ctx.label}});const tx=fl.length&&!R.pdf?"⚠ Đã gửi email lúc "+fmtD(Date.now())+" nhưng KHÔNG kèm được tệp"+(R.err?" ("+R.err+")":"")+". Cô kiểm tra lại Apps Script rồi gửi lại.":"✓ Đã gửi email cho phụ huynh lúc "+fmtD(Date.now())+(fl.length?" kèm "+fl.length+" tệp":"")+".";rpRender();$("rmsg").textContent=tx}catch(e){alert("Chưa gửi được: "+(e.message||e));b.disabled=false}}};
 ACT.rptall=()=>{const D=RP.data;if(!D)return;const ok=D.M.filter(m=>m.S.parentEmail&&m.nA),no=D.M.length-ok.length;
  if(!mailCfg()){alert("Thầy/cô cài EmailJS ở tab Lớp học trước nhé (có hướng dẫn từng bước).");return}
- const o=modal(`<h2>✉ Gửi báo cáo cho phụ huynh</h2><p class="note">Mỗi phụ huynh nhận 1 email gồm: tổng quan, bảng từng bài học${rpKtOn(D.ctx)?", bảng bài kiểm tra online":""}, nhận xét tự động (hoặc bản thầy/cô đã chỉnh ở nút “Báo cáo”) và ghi chú riêng nếu có. ${no?no+" em chưa có email phụ huynh nên không có trong danh sách.":""}</p>
+ const o=modal(`<h2>✉ Gửi báo cáo cho phụ huynh</h2><p class="note">Mỗi phụ huynh nhận 1 email gồm: tệp đính kèm (nếu cô chọn), tổng quan, bảng từng bài học${rpKtOn(D.ctx)?", bảng bài kiểm tra online":""}, nhận xét tự động (hoặc bản thầy/cô đã chỉnh ở nút “Báo cáo”) và ghi chú riêng nếu có. ${no?no+" em chưa có email phụ huynh nên không có trong danh sách.":""}</p>
  <div class="row" style="margin:6px 0"><button class="sec sm" id="ra1">Chọn tất cả</button><button class="sec sm" id="ra0">Bỏ chọn</button></div>
- <div style="max-height:40vh;overflow:auto;border:1px solid var(--bd);border-radius:11px;padding:8px">${ok.map(m=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" style="width:auto" data-rs="${m.S.id}" checked> ${esc(m.S.name)} <span class="note">${esc(m.S.parentEmail)}</span></label>`).join("")||'<p class="note">Chưa em nào có email phụ huynh.</p>'}</div>
+ <div style="max-height:40vh;overflow:auto;border:1px solid var(--bd);border-radius:11px;padding:8px">${ok.map(m=>`<div style="padding:4px 0;border-bottom:1px dashed var(--bd)"><div class="row" style="gap:8px;align-items:center"><label class="grow" style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" data-rs="${m.S.id}" checked> ${esc(m.S.name)} <span class="note">${esc(m.S.parentEmail)}</span></label><button class="sec sm" data-act="rpbfadd" data-u="${m.S.id}" title="Đính kèm tệp cho riêng em này">📎</button></div><div data-bf="${m.S.id}" style="padding-left:26px">${rpFiles(m.S.id).length?rpFileChips(m.S.id,"rpbfdel"):""}</div></div>`).join("")||'<p class="note">Chưa em nào có email phụ huynh.</p>'}</div>
+ <div class="row" style="margin-top:8px;gap:6px;align-items:center"><button class="sec sm" id="rbfall">📎 Chọn tệp cho cả lớp (tự ghép theo tên tệp)…</button><input type="file" id="rbfin" accept=".pdf,application/pdf,.jpg,.jpeg,.png,image/jpeg,image/png" multiple style="display:none"></div><p class="note" id="rbfnote" style="margin:2px 0 0">Đặt tên tệp theo tên học sinh (VD “Nguyễn Văn An.pdf”, “KT1 - An.jpg”) để app tự ghép; hoặc bấm 📎 ở từng em. Tệp gửi qua Apps Script trên Gmail của cô (tối đa 80 thư/ngày).</p>
  <p class="note" id="rcount"></p><div class="row" style="margin-top:8px"><button id="rgo2" ${ok.length?"":"disabled"}>Gửi</button><button class="sec" onclick="closeModal()">Hủy</button></div><p class="note" id="rpg"></p>`);
  const boxes=()=>[...o.querySelectorAll("[data-rs]")],upd=()=>{$("rcount").textContent="Sẽ gửi "+boxes().filter(c=>c.checked).length+" email (trừ vào hạn mức 200 email/tháng của EmailJS thầy/cô)."};
- o.addEventListener("change",upd);upd();$("ra1").onclick=()=>{boxes().forEach(c=>c.checked=true);upd()};$("ra0").onclick=()=>{boxes().forEach(c=>c.checked=false);upd()};
- $("rgo2").onclick=async()=>{const ids=boxes().filter(c=>c.checked).map(c=>c.dataset.rs);if(!ids.length)return;$("rgo2").disabled=true;let sent=0,bad=[];
+ o.addEventListener("change",upd);upd();
+ RP.paintBulk=()=>ok.forEach(m=>{const e=o.querySelector(`[data-bf="${m.S.id}"]`);if(e)e.innerHTML=rpFiles(m.S.id).length?rpFileChips(m.S.id,"rpbfdel"):""});let bfFor=null;const bin=$("rbfin");
+ ACT.rpbfadd=d=>{bfFor=d.u;bin.click()};$("rbfall").onclick=()=>{bfFor=null;bin.click()};
+ bin.onchange=async e=>{const fs=[...(e.target.files||[])];e.target.value="";if(!fs.length)return;const nt=$("rbfnote");nt.textContent="Đang đọc tệp…";let msg=[];
+  if(bfFor){const er=await rpAddFiles(bfFor,fs);if(er)msg.push(er)}else{const r=rpMatch(fs,ok);for(const [m,f] of r.out){const er=await rpAddFiles(m.S.id,[f]);if(er)msg.push(m.S.name+": "+er)}if(r.out.length)msg.unshift("Đã ghép "+r.out.length+"/"+fs.length+" tệp.");if(r.miss.length)msg.push("Chưa ghép được: "+r.miss.join(", ")+" – cô bấm 📎 ở từng em.")}
+  RP.paintBulk();nt.textContent=msg.join(" ")||"✓ Đã thêm tệp."};$("ra1").onclick=()=>{boxes().forEach(c=>c.checked=true);upd()};$("ra0").onclick=()=>{boxes().forEach(c=>c.checked=false);upd()};
+ $("rgo2").onclick=async()=>{const ids=boxes().filter(c=>c.checked).map(c=>c.dataset.rs);if(!ids.length)return;$("rgo2").disabled=true;let sent=0,bad=[],nof=[],wf=0;
+  for(const id of ids){const fe=await rpFileCheck(rpFiles(id));if(fe){alert(fe);$("rgo2").disabled=false;return}}
   for(const id of ids){const m=D.M.find(x=>x.S.id===id);$("rpg").textContent="Đang gửi "+(sent+bad.length+1)+"/"+ids.length+" – "+m.S.name+"…";
-   try{await sendMail(mailCfg(),{to:m.S.parentEmail,name:m.S.name,subject:"["+brand()+"] Báo cáo học tập của "+given(m.S.name)+" – "+D.ctx.label,message:rpMsg(m),html:rpMsgHtml(m)});sent++;rpSaveNote(id,(D.N[id]||{}).text||"",{last:{at:Date.now(),label:D.ctx.label}}).catch(()=>{})}catch(e){bad.push(m.S.name+" ("+(e.message||"lỗi")+")")}
+   try{const fl=rpFiles(id);const R=await sendMail(mailCfg(),{to:m.S.parentEmail,name:m.S.name,subject:"["+brand()+"] Báo cáo học tập của "+given(m.S.name)+" – "+D.ctx.label,message:rpMsg(m),html:rpMsgHtml(m),...rpFileArg(fl)})||{};if(fl.length){if(R.pdf)wf++;else nof.push(m.S.name)}sent++;rpSaveNote(id,(D.N[id]||{}).text||"",{last:{at:Date.now(),label:D.ctx.label}}).catch(()=>{})}catch(e){bad.push(m.S.name+" ("+(e.message||"lỗi")+")")}
    await new Promise(r=>setTimeout(r,700))}
-  $("rpg").innerHTML="Đã gửi "+sent+"/"+ids.length+" email."+(bad.length?"<br>Chưa gửi được: "+esc(bad.join("; ")):"");rpRender()}};
+  $("rpg").innerHTML="Đã gửi "+sent+"/"+ids.length+" email"+(wf?" ("+wf+" thư kèm tệp)":"")+"."+(nof.length?"<br>⚠ Đã gửi nhưng KHÔNG kèm được tệp: "+esc(nof.join(", "))+".":"")+(bad.length?"<br>Chưa gửi được: "+esc(bad.join("; ")):"");rpRender()}};
 
 /* ---------- Biểu đồ cho từng bài (trong trang Xem kết quả) ---------- */
 async function rsCharts(a,rows){const box=$("rch");if(!box)return;const R=rows.filter(x=>x.r&&!x.g).map(x=>x.r);if(!R.length){box.innerHTML="";return}
@@ -3190,19 +3200,26 @@ ACT.mailguide=()=>modal(`<div class="row"><h2 class="grow">📖 Cài EmailJS đ�
  <li>Cuối cùng, ở từng học sinh bấm <b>Sửa</b> để điền email phụ huynh.</li></ol>
  <p class="note"><b>Muốn email báo cáo hiện thành bảng đẹp?</b> Mẫu nội dung ở bước 3 dùng <code>{{{message_html}}}</code> (3 dấu ngoặc). Thầy/cô đã cài từ trước bằng mẫu cũ <code>{{message}}</code> thì mở Email Templates → sửa Content, dán lại mẫu mới → Save (không cần đổi các mã). Chưa đổi thì thư vẫn gửi được, báo cáo hiện dạng chữ từng dòng.</p>
  <p class="note">Lưu ý: nếu gửi báo cáo cho cả lớp 30 em thì mất 30 email trong hạn mức tháng.</p>`);
-const MAIL_SCRIPT=`function doPost(e){
+const MAIL_SCRIPT=`// Cau gui thu Lop hoc – ban 2 (nhieu tep, anh, thu dang bang)
+function doGet(){return ContentService.createTextOutput(JSON.stringify({ok:true,v:2})).setMimeType(ContentService.MimeType.JSON)}
+function doPost(e){
   var out=function(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)};
   try{
     var d=JSON.parse(e.postData.contents),P=PropertiesService.getScriptProperties();
     var day=Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyyMMdd'),n=Number(P.getProperty('n'+day)||0);
     if(n>=80)return out({ok:false,err:'het han muc trong ngay'});
     if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(d.to||''))return out({ok:false,err:'email nhan khong hop le'});
-    if(String(d.pdf||'').length>3000000)return out({ok:false,err:'file qua nang'});
-    var o={to:d.to,subject:String(d.subject||'').slice(0,150),body:String(d.message||'').slice(0,4000),name:String(d.from||'Lop hoc').slice(0,60)};
-    if(d.pdf)o.attachments=[Utilities.newBlob(Utilities.base64Decode(d.pdf),'application/pdf',String(d.fn||'bai-lam.pdf').slice(0,80))];
+    var fs=[],ok=['application/pdf','image/jpeg','image/png'],tot=0,i;
+    if(d.files&&d.files.length){for(i=0;i<d.files.length&&i<5;i++){var f=d.files[i]||{};fs.push({fn:String(f.fn||'tep.pdf'),mt:ok.indexOf(f.mt)>=0?f.mt:'application/pdf',b:String(f.b||'')})}}
+    else if(d.pdf)fs.push({fn:String(d.fn||'bai-lam.pdf'),mt:'application/pdf',b:String(d.pdf)});
+    for(i=0;i<fs.length;i++)tot+=fs[i].b.length;
+    if(tot>15000000)return out({ok:false,err:'file qua nang'});
+    var o={to:d.to,subject:String(d.subject||'').slice(0,150),body:String(d.message||'').slice(0,20000),name:String(d.from||'Lop hoc').slice(0,60)};
+    if(d.html)o.htmlBody=String(d.html).slice(0,150000);
+    if(fs.length)o.attachments=fs.map(function(f){return Utilities.newBlob(Utilities.base64Decode(f.b),f.mt,f.fn.slice(0,80))});
     MailApp.sendEmail(o);
     P.setProperty('n'+day,String(n+1));
-    return out({ok:true});
+    return out({ok:true,v:2});
   }catch(err){return out({ok:false,err:String(err).slice(0,100)})}
 }`;
 ACT.cpyscript=()=>cpy(MAIL_SCRIPT,"Đã sao chép đoạn mã. Cô dán vào Apps Script nhé.");
@@ -3214,7 +3231,8 @@ ACT.pdfguide=()=>modal(`<div class="row"><h2 class="grow">📎 Gửi kèm PDF b�
  <li>Bấm <b>Triển khai</b> → <b>Tùy chọn triển khai mới</b> → biểu tượng bánh răng chọn <b>Ứng dụng web</b>. Điền: <b>Thực thi với tư cách: Tôi</b>; <b>Ai có quyền truy cập: Bất kỳ ai</b> → <b>Triển khai</b>.</li>
  <li>Google hỏi cấp quyền: bấm <b>Cấp quyền truy cập</b> → chọn tài khoản → <b>Nâng cao</b> → <b>Đi tới … (không an toàn)</b> → <b>Cho phép</b> (đây là mã của chính cô nên an toàn).</li>
  <li>Chép <b>URL ứng dụng web</b> (dạng <code>https://script.google.com/macros/s/…/exec</code>), dán vào ô “Địa chỉ Apps Script” ở trang Các lớp → <b>Lưu</b> → <b>Gửi thử</b>, kiểm tra thư có file PDF mẫu.</li>
- <li>Từ đó, bài kiểm tra mới cô giao có bật “Bắt buộc điền email phụ huynh” sẽ gửi kết quả kèm PDF bài làm của em. Bài đã giao trước đây vẫn gửi thư thường.</li></ol>
+ <li>Từ đó, bài kiểm tra mới cô giao có bật “Bắt buộc điền email phụ huynh” sẽ gửi kết quả kèm PDF bài làm của em. Bài đã giao trước đây vẫn gửi thư thường. Ở tab Báo cáo, cô cũng gửi kèm được tệp PDF/ảnh bài làm cho từng em.</li></ol>
+ <p class="note"><b>Đã cài mã cũ trước ngày 19/12/2026?</b> Mã mới (bản 2) gửi được nhiều tệp, ảnh và thư báo cáo dạng bảng. Cách cập nhật (giữ nguyên địa chỉ): mở dự án Apps Script cũ → xóa mã cũ, dán mã mới (nút sao chép ở bước 2) → <b>Lưu</b> → <b>Triển khai</b> → <b>Quản lý tác vụ triển khai</b> → biểu tượng bút chì → ô <b>Phiên bản</b> chọn <b>Phiên bản mới</b> → <b>Triển khai</b>. Nếu Google hỏi cấp quyền thì làm như bước 4.</p>
  <p class="note"><b>Lưu ý:</b> địa chỉ này nằm trong cài đặt bài kiểm tra nên máy học sinh dùng được để gửi thư. Mã chỉ cho gửi tối đa 80 thư/ngày, cắt độ dài thư và chỉ gửi qua tài khoản của cô. Cô không chia sẻ địa chỉ này ra ngoài. Nếu nghi bị lạm dụng: vào Apps Script → Triển khai → Quản lý → lưu trữ bản triển khai, thư kèm PDF sẽ tự quay về gửi thư thường qua EmailJS.</p>`);
 ACT.savemail=async()=>{const c={s:$("es").value.trim(),t:$("et").value.trim(),k:$("ek").value.trim(),u:$("eu")?$("eu").value.trim():""};if(!(c.s&&c.t&&c.k)){if(!(c.s||c.t||c.k||c.u)&&(await askYes("Tắt email tự động?"))){await DB.update("users/"+UID,{emailjs:null});ME.emailjs=null;toast("Đã tắt.");tabLop()}else alert("Cô điền đủ 3 ô Service ID, Template ID, Public Key nhé.");return}
  if(c.u&&!APPS_RE.test(c.u)){alert("Địa chỉ Apps Script chưa đúng. Nó phải bắt đầu bằng https://script.google.com/macros/s/ và kết thúc bằng /exec. Cô bấm “📎 Hướng dẫn gửi kèm PDF” để xem cách lấy nhé.");return}
@@ -4903,6 +4921,47 @@ function srFor(SS,stu){const nm=slug(stu.name||""),rows=[];
  const sum=u=>rows.reduce((a,r)=>a+(r.unit===u?r.pt||0:0),0);
  return{n:(SS||[]).length,rows,ok:rows.reduce((a,r)=>a+r.ok,0),tot:rows.reduce((a,r)=>a+(r.tot||0),0),pt:sum("điểm"),goal:sum("bàn"),days:new Set(rows.map(r=>r.day)).size}}
 const rpQzOn=ctx=>!!(RP.f.qz&&ctx&&ctx.qz&&ctx.qz.length);
+/* ===== Đính kèm file (PDF / ảnh bài làm) vào thư báo cáo gửi phụ huynh – gửi qua cầu Apps Script của cô ===== */
+const RPF_MAX=8*1048576,RPF_TOT=10*1048576,RPF_N=5;
+RP.files={};
+const rpFiles=id=>RP.files[id]||(RP.files[id]=[]);
+const fsz=b=>b>=1048576?(b/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(b/1024))+" KB";
+const b64Of=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>no(new Error("Không đọc được tệp "+f.name));r.readAsDataURL(f)});
+/* ảnh chụp điện thoại thường nặng: thu nhỏ về cạnh dài 2000px, JPEG */
+async function rpShrink(f){if(!/^image\/(jpeg|png|webp|heic|heif)/i.test(f.type)||f.size<1.5*1048576)return f;
+ try{const u=URL.createObjectURL(f),im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const k=Math.min(1,2000/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  const b=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.85));return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}):f}catch(e){return f}}
+/* thêm các tệp vào danh sách của một em; trả về câu báo lỗi (nếu có) */
+async function rpAddFiles(id,files){const L=rpFiles(id),bad=[];
+ for(let f of [...files]){const isPdf=f.type==="application/pdf"||/\.pdf$/i.test(f.name),isImg=/^image\/(jpeg|png)$/i.test(f.type)||/\.(jpe?g|png)$/i.test(f.name);
+  if(!isPdf&&!isImg){bad.push(f.name+": chỉ nhận PDF hoặc ảnh JPG/PNG");continue}
+  if(L.length>=RPF_N){bad.push("tối đa "+RPF_N+" tệp mỗi thư");break}
+  if(isImg)f=await rpShrink(f);
+  if(f.size>RPF_MAX){bad.push(f.name+": quá 8 MB");continue}
+  if(L.reduce((s,x)=>s+x.size,0)+f.size>RPF_TOT){bad.push(f.name+": tổng các tệp quá 10 MB");continue}
+  if(L.some(x=>x.n===f.name&&x.size===f.size))continue;
+  try{L.push({n:f.name.slice(0,80),mt:isPdf?"application/pdf":/png$/i.test(f.type||f.name)?"image/png":"image/jpeg",size:f.size,b:await b64Of(f)})}catch(e){bad.push(e.message)}}
+ return bad.join("; ")}
+/* phiên bản mã Apps Script: bản 2 nhận nhiều tệp, ảnh, và thư dạng bảng; bản cũ chỉ nhận 1 PDF */
+const SCV={};
+async function scriptVer(u){if(SCV[u])return SCV[u];let v=1;try{const r=await fetch(u);const j=await r.json();v=+j.v||1}catch(e){}return SCV[u]=v}
+/* kiểm tra trước khi gửi: trả về null nếu được, hoặc câu giải thích */
+async function rpFileCheck(list){if(!list.length)return null;const c=mailCfg()||{};
+ if(!c.u||!APPS_RE.test(c.u))return"Gửi kèm tệp cần “cầu gửi thư” Apps Script trên Gmail của cô (EmailJS miễn phí không cho đính kèm). Cô vào trang Các lớp → khung Email → “📎 Hướng dẫn gửi kèm PDF” để cài (làm một lần, khoảng 5 phút).";
+ const v=await scriptVer(c.u);if(v<2&&(list.length>1||list.some(f=>f.mt!=="application/pdf")))return"Mã Apps Script cô đang dùng là bản cũ, chỉ gửi kèm được 1 file PDF. Muốn gửi nhiều tệp hoặc ảnh, cô cập nhật mã: trang Các lớp → khung Email → “📎 Hướng dẫn gửi kèm PDF” → mục “Đã cài mã cũ”.";
+ return null}
+const rpFileArg=list=>list.length?{files:list.map(f=>({fn:f.n,mt:f.mt,b:f.b})),pdf:(list.find(f=>f.mt==="application/pdf")||list[0]).b,fn:(list.find(f=>f.mt==="application/pdf")||list[0]).n}:{};
+function rpFileChips(id,act){const L=rpFiles(id);return L.length?L.map((f,i)=>`<span class="chip" style="margin:2px">${f.mt==="application/pdf"?"📄":"🖼"} ${esc(cut(f.n,34))} <span class="note">${fsz(f.size)}</span> <a class="lk" data-act="${act}" data-u="${esc(id)}" data-i="${i}" title="Bỏ tệp này">✕</a></span>`).join(""):'<span class="note">Chưa có tệp nào.</span>'}
+ACT.rpfdel=d=>{rpFiles(d.u).splice(+d.i,1);if(RP.paintFiles)RP.paintFiles()};
+ACT.rpbfdel=d=>{rpFiles(d.u).splice(+d.i,1);if(RP.paintBulk)RP.paintBulk()};
+/* ghép nhiều tệp với học sinh theo tên tệp (VD “Nguyen Van An.pdf”, “KT1-An.pdf”) */
+function rpMatch(files,M){const out=[],miss=[];const full=M.map(m=>({m,f:slug(m.S.name),g:slug(given(m.S.name))}));
+ for(const f of files){const s=slug(f.name.replace(/\.\w+$/,""));let c=full.filter(x=>x.f&&s.includes(x.f));
+  if(c.length>1)c=[c.sort((a,b)=>b.f.length-a.f.length)[0]];
+  if(!c.length){c=full.filter(x=>x.g&&x.g.length>=2&&s.endsWith(x.g));if(c.length!==1)c=full.filter(x=>x.g&&x.g.length>=3&&s.includes(x.g));}
+  if(c.length===1)out.push([c[0].m,f]);else miss.push(f.name+(c.length>1?" (trùng tên nhiều em)":""))}
+ return{out,miss}}
+
 /* ===== Bài kiểm tra online trong báo cáo định kỳ gửi phụ huynh ===== */
 const rpKtOn=ctx=>!!(RP.f.kt&&ctx&&ctx.kt&&ctx.kt.length);
 const ktDay=t=>t.openAt||t.createdAt||0;
