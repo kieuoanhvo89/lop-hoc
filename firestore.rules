@@ -43,7 +43,7 @@ service cloud.firestore {
     }
     match /brands/{tid} {
       allow read: if true;
-      allow create, update: if signed() && request.auth.uid == tid && request.resource.data.keys().hasOnly(['n','logo','at']);
+      allow create, update: if signed() && request.auth.uid == tid && request.resource.data.keys().hasOnly(['n','logo','at','c']);
       allow delete: if signed() && request.auth.uid == tid;
     }
     function mfile(f) { return get(/databases/$(db)/documents/matfiles/$(f)).data; }

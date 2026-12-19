@@ -2415,7 +2415,7 @@ const signer=()=>(ME&&ME.sign)||(isCoOanh()?"Cô Oanh – Lớp Toán tư duy":(
 const APPS_RE=/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/;
 async function sendViaScript(cfg,p){const r=await fetch(cfg.u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({to:p.to,subject:p.subject,message:p.message,from:p.brand||brand(),fn:p.fn||"bai-lam.pdf",pdf:p.pdf,...(p.files&&p.files.length?{files:p.files,html:p.html||""}:{})})});let j=null;try{j=await r.json()}catch(e){}
  if(!j||!j.ok)throw new Error(j&&j.err?("Apps Script: "+j.err):"Apps Script không trả lời đúng (cô kiểm tra địa chỉ và quyền “Anyone”)")}
-async function sendMail(cfg,p){if(p.pdf&&cfg.u&&APPS_RE.test(cfg.u)){try{await sendViaScript(cfg,p);return{pdf:true}}catch(e){if(!(cfg.s&&cfg.t&&cfg.k))throw e;p={...p,message:p.message2||p.message,pdf:"",files:null};const R=await sendMail(cfg,p);return{pdf:false,err:String(e.message||e).slice(0,90),...R}}}
+async function sendMail(cfg,p){p={...p,subject:callTxt(p.subject),message:callTxt(p.message),message2:p.message2&&callTxt(p.message2),html:p.html&&callTxt(p.html)};if(p.pdf&&cfg.u&&APPS_RE.test(cfg.u)){try{await sendViaScript(cfg,p);return{pdf:true}}catch(e){if(!(cfg.s&&cfg.t&&cfg.k))throw e;p={...p,message:p.message2||p.message,pdf:"",files:null};const R=await sendMail(cfg,p);return{pdf:false,err:String(e.message||e).slice(0,90),...R}}}
  await sendMailJs(cfg,p);return{pdf:false}}
 async function sendMailJs(cfg,p){const r=await fetch("https://api.emailjs.com/api/v1.0/email/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({service_id:cfg.s,template_id:cfg.t,user_id:cfg.k,template_params:{to_email:p.to,subject:p.subject,message:p.message,message_html:p.html||("<div style=\"white-space:pre-wrap\">"+esc(p.message)+"</div>"),student_name:p.name||"",from_name:p.brand||brand()}})});if(!r.ok)throw new Error((await r.text()).slice(0,160)||"Không gửi được email")}
 const appUrl=()=>location.href.split("?")[0].split("#")[0];
@@ -3173,6 +3173,7 @@ async function tabLop(){const v=$("tv");v.innerHTML='<p class="note">Đang tải
  <label class="l">Logo lớp</label><div class="row"><img id="elp" src="${esc(slideBrand().logo||NEUTRAL_LOGO)}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:1px solid var(--bd);background:#fff"><input type="file" id="elf" accept="image/*" hidden><button class="sec sm" data-act="pickLogo">Chọn ảnh logo…</button><button class="sec sm" data-act="rmlogo">Bỏ logo</button><span class="note" id="elm">Ảnh vuông hoặc tròn, nên có nền trắng hoặc trong suốt.</span></div>
  <label class="l">Tên lớp / trung tâm (hiện trong tiêu đề, chân trang slide và tên người gửi email)</label><input id="eb" value="${esc(brand())}" maxlength="60">
  <label class="l">Chữ ký cuối email</label><input id="eg" value="${esc(signer())}" maxlength="60">
+ <label class="l">Cách xưng hô với học sinh và phụ huynh (hiện trong toàn bộ giao diện, email và thông báo)</label><select id="ec"><option value="cô" ${callWord()==="cô"?"selected":""}>Cô</option><option value="thầy" ${callWord()==="thầy"?"selected":""}>Thầy</option></select>
  <div class="row" style="margin-top:8px"><button class="sm" data-act="savebrand">Lưu thương hiệu</button></div>
  <label class="l" style="margin-top:12px">Link đăng nhập cho học sinh của lớp (hiện logo và tên lớp của thầy/cô)</label><div class="row" style="flex-wrap:nowrap"><input readonly value="${esc(appUrl()+"?t="+UID)}" onclick="this.select()" style="font-size:13px"><button class="sm" data-act="copystulink">Chép link</button></div></div><div class="panel"><h2>💾 Sao lưu dữ liệu của tôi</h2><p class="note">Tải về một file gồm lớp, học sinh (không kèm mật khẩu), bài giảng, bài đã giao và toàn bộ kết quả làm bài.</p><div class="row"><button class="sec sm" data-act="backup">Tải file sao lưu (.json)</button><a class="lk" data-act="terms">Điều khoản &amp; bảo mật</a></div></div>`}
 let LOGO_NEW=undefined;
@@ -3181,9 +3182,9 @@ function shrinkUrl(url,px,q){return new Promise(res=>{const im=new Image();im.on
 ACT.pickLogo=()=>{const f=$("elf");f.onchange=async()=>{const x=f.files[0];if(!x)return;try{LOGO_NEW=await shrinkImg(x,160,.88);$("elp").src=LOGO_NEW;$("elm").textContent="Đã chọn ảnh mới – bấm “Lưu thương hiệu” để áp dụng."}catch(e){$("elm").textContent=e.message}f.value=""};f.click()};
 ACT.rmlogo=()=>{LOGO_NEW="";$("elp").src=isOwnerAcc()?LOGO:NEUTRAL_LOGO;$("elm").textContent="Đã bỏ logo – bấm “Lưu thương hiệu” để áp dụng."};
 ACT.copystulink=()=>cpy(appUrl()+"?t="+UID,"Đã chép link đăng nhập cho học sinh.");
-ACT.savebrand=async()=>{const b=$("eb").value.trim(),g=$("eg").value.trim();if(!b||!g){alert("Điền cả tên lớp và chữ ký nhé.");return}const up={brand:b,sign:g};if(LOGO_NEW!==undefined)up.logo=LOGO_NEW;await DB.update("users/"+UID,up);ME.brand=b;ME.sign=g;if(LOGO_NEW!==undefined){ME.logo=LOGO_NEW;LOGO_NEW=undefined}
- try{await DB.set("brands/"+UID,{n:b,logo:snapLogo(),at:Date.now()})}catch(e){}
- const im=document.querySelector(".top img");if(im)im.src=brandLogo();toast("Đã lưu thương hiệu.")};
+ACT.savebrand=async()=>{const b=$("eb").value.trim(),g=$("eg").value.trim();if(!b||!g){alert("Điền cả tên lớp và chữ ký nhé.");return}const cw=$("ec")?$("ec").value:"cô",cwChg=cw!==callWord(),up={brand:b,sign:g,call:cw};if(LOGO_NEW!==undefined)up.logo=LOGO_NEW;await DB.update("users/"+UID,up);ME.brand=b;ME.sign=g;if(LOGO_NEW!==undefined){ME.logo=LOGO_NEW;LOGO_NEW=undefined}
+ try{await DB.set("brands/"+UID,{n:b,logo:snapLogo(),at:Date.now()})}catch(e){}try{await DB.update("brands/"+UID,{c:cw})}catch(e){}ME.call=cw;
+ const im=document.querySelector(".top img");if(im)im.src=brandLogo();toast(cwChg?"Đã lưu. Trang sẽ tải lại để đổi cách xưng hô…":"Đã lưu thương hiệu.");if(cwChg)setTimeout(()=>location.reload(),1300)};
 const MAIL_TPL='<div style="font-family: Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #1b2433">{{{message_html}}}</div>';
 const MAIL_AI='Tôi là giáo viên, chưa biết dùng EmailJS. Hãy hướng dẫn tôi từng bước, MỖI LẦN CHỈ 1 BƯỚC rồi hỏi tôi "xong chưa" mới sang bước tiếp. Mục tiêu: (1) tạo tài khoản emailjs.com; (2) tạo Email Service kết nối Gmail của tôi và lấy Service ID; (3) tạo Email Template với To Email = {{to_email}}, From Name = {{from_name}}, Subject = {{subject}}, nội dung (Code Editor) chỉ có một dòng: '+MAIL_TPL+' rồi lấy Template ID; (4) lấy Public Key ở Account > General. Cuối cùng tôi sẽ dán 3 mã đó vào trang web lớp học của tôi. Nếu tôi gửi ảnh chụp màn hình thì hãy chỉ cho tôi bấm vào đâu. Hãy nói tiếng Việt, đơn giản.';
 const cpy=async(t,msg)=>{try{await navigator.clipboard.writeText(t);toast(msg||"Đã sao chép.")}catch(e){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast(msg||"Đã sao chép.")}catch(x){alert("Chưa sao chép được – thầy/cô bôi đen và Ctrl+C nhé.")}a.remove()}};
@@ -5069,6 +5070,25 @@ function srOpen(q,pl){const M=srModel(q,pl),e=esc,sec=ms=>ms==null?"–":(ms/100
   dl("thi-dua-"+slug(q.title||"phien")+"-"+ymd(q.createdAt||Date.now())+".csv","﻿"+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n"),"text/csv")}}
 ACT.srview=async d=>{try{const q=await DB.get("quizzes/"+d.id);if(!q){toast("Không tìm thấy phiên này.");return}const pl=q.hostMode?[]:await DB.list(`quizzes/${d.id}/pl`);srOpen(q,pl)}catch(e){alert(authErr(e))}};
 
+/* ===== Xưng hô: cô / thầy (giáo viên chọn trong Cài đặt → Thương hiệu; học sinh thấy theo giáo viên của mình) ===== */
+let CALL_S=null,CALL_REQ=0;
+function callWord(){if(ME&&ME.role==="teacher"){if(ME.call==="thầy"||ME.call==="cô")return ME.call;if(isOwnerAcc())return"cô";return/(^|\s)thầy(\s|$)/i.test([ME.name,ME.brand,ME.sign].join(" "))?"thầy":"cô"}
+ if(ME&&ME.teacherId){if(CALL_S)return CALL_S;if(!CALL_REQ){CALL_REQ=1;DB.get("brands/"+ME.teacherId).then(b=>{CALL_S=b&&b.c==="thầy"?"thầy":"cô";if(CALL_S==="thầy")callFix(document.body)}).catch(()=>{CALL_S="cô"})}}
+ return BRAND&&/thầy/i.test(BRAND.n||"")?"thầy":"cô"}
+function callTxt(t,w){t=String(t==null?"":t);w=w||callWord();if(t.indexOf("ô")<0&&t.indexOf("Cô")<0)return t;
+ t=t.replace(/([Tt])hầy\/cô/g,(m,c)=>w==="thầy"?c+"hầy":(c==="T"?"Cô":"cô"));
+ if(w==="thầy")t=t.replace(/(^|[^\p{L}])([Cc])ô(?![\p{L}])(?!\s+(?:giáo|\p{Lu}))/gu,(m,p,c)=>p+(c==="C"?"Thầy":"thầy"));return t}
+const CALL_SKIP="textarea,input,script,style,[contenteditable],.sld,.stage,.wspages,#wspv,.nofix,svg,pre,code,iframe";
+function callFix(root){if(!root)return;const w=callWord();
+ const walk=n=>{if(n.nodeType===3){const p=n.parentElement;if(p&&!p.closest(CALL_SKIP)){const v=callTxt(n.nodeValue,w);if(v!==n.nodeValue)n.nodeValue=v}return}
+  if(n.nodeType!==1)return;
+  if(!(n.closest&&n.closest(".sld,.stage,.wspages,#wspv,.nofix,svg")))["placeholder","title","aria-label"].forEach(a=>{const v=n.getAttribute(a);if(v){const x=callTxt(v,w);if(x!==v)n.setAttribute(a,x)}});
+  if(n.matches(CALL_SKIP))return;
+  n.childNodes.forEach(walk)};walk(root)}
+(function(){const nA=window.alert.bind(window),nC=window.confirm.bind(window),nP=window.prompt.bind(window);
+ window.alert=m=>nA(callTxt(m));window.confirm=m=>nC(callTxt(m));window.prompt=(m,d)=>nP(callTxt(m),d);
+ let q=[],tm=0;const run=()=>{tm=0;const L=q;q=[];L.forEach(n=>{if(n.isConnected)callFix(n)})};
+ new MutationObserver(ms=>{ms.forEach(m=>{if(m.type==="characterData"){if(m.target.parentElement)q.push(m.target.parentElement)}else m.addedNodes.forEach(n=>q.push(n.nodeType===1?n:n.parentElement))});if(q.length&&!tm)tm=requestAnimationFrame(run)}).observe(document.documentElement,{childList:true,subtree:true,characterData:true})})();
 /* ===== Khởi động ===== */
 (function(){try{DB=resWrap(localWrap(window.__MOCK?window.__MOCK():fbAdapter()))}catch(e){$("app").innerHTML='<div class="wrap narrow"><div class="panel"><b>Không tải được Firebase.</b><p class="note">'+esc(e.message)+'</p></div></div>';return}
  lockActs();
