@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cờ caro</title><link rel="stylesheet" href="gx.css">
+<style>
+:root{--bg:#eef1fb;--fg:#26305c;--mut:#5b6488;--pan:#fff;--ln:#c9d1ee;--pr:#2f4bb8;--ac:#d6324a}
+body{background:linear-gradient(90deg,transparent 0 max(18px,calc(50vw - 590px)),#e9848f 0 calc(max(18px,calc(50vw - 590px)) + 2px),transparent 0),repeating-linear-gradient(#eef1fb 0 31px,#d5dcf4 31px 32px);background-attachment:fixed}
+#app{padding-left:26px}
+@media (max-width:700px){body{background:repeating-linear-gradient(#eef1fb 0 31px,#dde3f7 31px 32px)}#app{padding-left:12px}}
+.bd{width:min(100%,calc(100dvh - 262px),680px);min-width:270px}
+@media (min-width:900px) and (min-height:560px){.bd{width:min(calc(100dvh - 90px),720px)}}
+#b{display:block;width:100%;aspect-ratio:1;background:#fff;border-radius:6px;touch-action:manipulation;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 1.5px #aab6e4,0 10px 26px #26305c26;cursor:pointer}
+.X{stroke:#2446c8}.O{stroke:#d6324a}.X,.O{fill:none;stroke-width:.13;stroke-linecap:round}
+.nw path,.nw ellipse{stroke-dasharray:3;animation:dw .28s ease-out both}@keyframes dw{from{stroke-dashoffset:3}to{stroke-dashoffset:0}}
+.hero svg{width:150px;height:100px}
+.pl i{width:26px;height:26px;flex:none}
+</style></head><body><div id="app"></div>
+<script src="gx.js"></script><script src="gnet.js"></script><script src="gmatch.js"></script><script src="caro-engine.js"></script>
+<script>
+const{$,$$,esc,box,toast,ask,snd,ls}=GX,{Caro}=CARO;
+const HELP=`<h2>Luật cờ caro</h2><ul><li>Hai bên lần lượt đánh X và O vào ô trống. X đi trước.</li><li>Ai có <b>5 quân liền nhau</b> theo hàng ngang, dọc hoặc chéo thì thắng.</li><li>Nếu bật <b>chặn hai đầu</b>: dãy đúng 5 quân bị đối phương chặn cả hai đầu thì chưa thắng.</li><li>Trên điện thoại, chạm lần một để ngắm ô, chạm lại ô đó để đánh.</li></ul>`;
+const LN=["Dễ","Vừa","Khó"],st=Object.assign({lv:"0",n:"15",bl:"0",side:"x"},ls.get("cr_opt",{}));
+const mark=(p,x,y,s)=>{/* nét bút hơi lệch cho giống viết tay */const j=k=>(((x*7+y*13+k*29)%11)-5)/90;return p===1?`<path class="X" d="M${x+.22+j(1)} ${y+.23+j(2)}Q${x+.52+j(3)} ${y+.46} ${x+.79+j(4)} ${y+.78+j(5)}M${x+.79+j(6)} ${y+.22+j(7)}Q${x+.48} ${y+.52+j(8)} ${x+.21+j(9)} ${y+.79+j(1)}"/>`:`<ellipse class="O" cx="${x+.5+j(2)/2}" cy="${y+.5+j(3)/2}" rx="${.3+j(4)/3}" ry="${.29+j(5)/3}" transform="rotate(${j(6)*300} ${x+.5} ${y+.5})"/>`};
+const ico=p=>`<i><svg viewBox="0 0 1 1">${mark(p,0,0)}</svg></i>`;
+let wk=null,wid=0;const halt=()=>{if(wk){wk.terminate();wk=null}},think=d=>new Promise((ok,no)=>{if(!wk)wk=new Worker("caro-engine.js");const id=++wid;wk.onmessage=e=>{if(e.data.id===id)ok(e.data.m)};wk.onerror=no;wk.postMessage({...d,id})});
+function home(){halt();const a=GX.app();a.innerHTML="";a.appendChild(GX.head("",()=>{GX.exit()},HELP));const m=document.createElement("div");m.className="home";
+ m.innerHTML=`<div class="hero"><svg viewBox="0 0 3 2"><path d="M1 0V2M2 0V2M0 1H3" stroke="#aab6e4" stroke-width=".03"/>${mark(1,0,0)}${mark(2,1,0)}${mark(1,1,1)}${mark(2,2,1)}</svg><h1>Cờ caro</h1><p>Năm quân thẳng hàng là thắng. Đấu với máy hoặc với bạn cùng học đang online.</p></div>
+ ${GX.segH("lv","Máy chơi ở mức",LN.map((x,i)=>[i,x]))}${GX.segH("n","Bàn cờ",[["11","11 × 11"],["15","15 × 15"],["19","19 × 19"]])}${GX.segH("bl","Bị chặn hai đầu",[["0","Vẫn thắng"],["1","Chưa thắng"]])}${GX.segH("side","Ai đi trước",[["x","Em"],["o","Máy"]])}
+ <button class="b" id="go">Chơi với máy</button><div class="rw"><button class="b s gw" id="on">Đấu online với bạn</button><button class="b s gw" id="el">Bảng Elo</button></div>`;a.appendChild(m);GX.seg(m,st,"cr_opt");
+ $("#go").onclick=()=>bot();$("#on").onclick=()=>MATCH.lobby(NG);$("#el").onclick=()=>NET.board("caro","Bảng Elo cờ caro",true)}
+function Board(el,n,onMove){let can=false,g=null,gh=-1,me=1;el.setAttribute("viewBox",`0 0 ${n} ${n}`);let gr="";for(let i=1;i<n;i++)gr+=`M${i} 0V${n}M0 ${i}H${n}`;const grid=`<path d="${gr}" stroke="#aab6e4" stroke-width=".035"/>`;
+ function draw(game,my,who){if(my!==undefined){can=my;gh=-1}g=game||g;if(who)me=who;const L=g.mv,la=L[L.length-1],w=L.length?g.line(la):null;let h=grid;if(la!==undefined)h+=`<rect x="${la%n}" y="${la/n|0}" width="1" height="1" fill="#ffe08a"/>`;if(w)w.forEach(i=>h+=`<rect x="${i%n}" y="${i/n|0}" width="1" height="1" fill="#b9ecc0"/>`);L.forEach((i,k)=>{const s=mark(g.b[i],i%n,i/n|0);h+=k===L.length-1&&my!==undefined?`<g class="nw">${s}</g>`:s});if(gh>=0)h+=`<rect x="${gh%n}" y="${gh/n|0}" width="1" height="1" fill="#2f4bb822"/><g opacity=".45">${mark(me,gh%n,gh/n|0)}</g>`;if(w){const a=w[0],b=w[w.length-1];h+=`<path d="M${a%n+.5} ${(a/n|0)+.5}L${b%n+.5} ${(b/n|0)+.5}" stroke="#1c8a4a" stroke-width=".14" stroke-linecap="round" opacity=".8"/>`}el.innerHTML=h}
+ el.onpointerup=e=>{if(!can)return;const r=el.getBoundingClientRect(),c=Math.floor((e.clientX-r.left)/r.width*n),q=Math.floor((e.clientY-r.top)/r.height*n);if(c<0||q<0||c>=n||q>=n)return;const i=q*n+c;if(g.b[i])return;if(e.pointerType==="touch"&&r.width/n<40&&gh!==i){gh=i;snd.tap();draw();return}can=false;gh=-1;onMove(i)};
+ return{draw,hint(i){gh=i;draw()}}}
+function shell(title,back,names,btns){const a=GX.app();a.innerHTML="";a.appendChild(GX.head(title,back,HELP));const m=document.createElement("div");m.className="gm";m.innerHTML=`<div class="pl p1">${names[1]}<span class="ck k1" hidden></span></div><div class="bd"><svg id="b" role="img" aria-label="Bàn cờ caro"></svg></div><div class="log" aria-live="polite"></div><div class="bar">${btns}</div><div class="pl p0">${names[0]}<span class="ck k0" hidden></span></div>`;a.appendChild(m);return m}
+const row=(p,t,s)=>`${ico(p)}<span class="gw"><b>${t}</b>${s?`<span class="n">${s}</span>`:""}</span>`;
+function turn(m,mine,t){$(".p0",m).classList.toggle("on",mine===true);$(".p1",m).classList.toggle("on",mine===false);$(".log",m).textContent=t}
+function bot(){halt();const n=+st.n,bl=st.bl==="1",lv=+st.lv,me=st.side==="x"?1:2,g=new Caro(n,bl);let tok=0,busy=false,end=false;const m=shell("Đấu với máy",()=>{tok++;home()},[row(me,"Em"),row(3-me,"Máy, mức "+LN[lv].toLowerCase())],'<button class="b s m" id="un">Đi lại</button><button class="b s m" id="hi">Gợi ý</button><button class="b s m" id="nw">Ván mới</button>');
+ const B=Board($("#b"),n,i=>{g.put(i,me);snd.put();next()}),cur=()=>g.mv.length%2?2:1;
+ async function next(){const la=g.mv[g.mv.length-1],w=g.mv.length&&g.line(la),f=g.full();end=!!(w||f);B.draw(g,!end&&cur()===me,me);if(end){const my=w&&g.b[la]===me;turn(m,null,"Ván đã xong.");if(my){snd.win();GX.confetti()}else if(w)snd.lose();setTimeout(()=>{if(!m.isConnected||!end)return;const q=box(`<h2>${w?my?"Em thắng máy!":"Máy thắng ván này":"Hòa, bàn cờ đã kín"}</h2>${my&&lv<2?`<p>Em thử mức ${LN[lv+1].toLowerCase()} nhé.</p>`:""}<div class="rw"><button class="b gw ag">Ván mới</button><button class="b s gw" data-x>Xem bàn cờ</button></div>`);$(".ag",q).onclick=()=>{q.remove();bot()}},900);return}
+  if(cur()===me){turn(m,true,"Đến lượt em.");return}turn(m,false,"Máy đang nghĩ…");const k=++tok;busy=true;const t=Date.now();let i;try{i=await think({n,bl,mv:g.mv,lv})}catch(e){i=CARO.think(g,cur(),0)}await new Promise(r=>setTimeout(r,Math.max(0,380-(Date.now()-t))));if(k!==tok)return;busy=false;g.put(i,3-me);snd.put();next()}
+ $("#un").onclick=()=>{if(busy)return;let k=cur()===me?2:1;if(g.mv.length<k)return;while(k--)g.pop();next()};$("#hi").onclick=async()=>{if(busy||end)return;busy=true;const k=++tok;try{const i=await think({n,bl,mv:g.mv,lv:1});if(k===tok)B.hint(i)}catch(e){}busy=false};$("#nw").onclick=async()=>{if(end||!g.mv.length||await ask("Bỏ ván này và chơi ván mới?","Ván mới","Chơi tiếp")){tok++;bot()}};next()}
+const no=Object.assign({t:"300",bl:"0"},ls.get("cr_net",{}));
+const ON=15,play=(r)=>{const g=new Caro(ON,r.o.bl);for(let k=0;k<r.mv.length;k++){const i=+r.mv[k];if(!(i>=0&&i<ON*ON)||g.b[i]||(g.mv.length&&g.line(g.mv[g.mv.length-1])))return null;g.put(i,k%2?2:1)}return g};
+const NG={g:"caro",title:"Cờ caro",help:HELP,home,opt:no,optKey:"cr_net",optHTML:GX.segH("t","Thời gian mỗi bên",[["180","3 phút"],["300","5 phút"],["600","10 phút"]])+GX.segH("bl","Bị chặn hai đầu",[["0","Vẫn thắng"],["1","Chưa thắng"]]),readOpt:()=>({t:+no.t,bl:no.bl==="1"}),optText:o=>Math.round(o.t/60)+" phút mỗi bên, "+(o.bl?"chặn hai đầu chưa thắng":"5 quân là thắng"),
+ valid(r){const g=play(r);if(!g)return false;const w=g.mv.length&&g.line(g.mv[g.mv.length-1]);if(r.why==="five")return!!w&&r.res===(g.mv.length%2?r.f:1-r.f);if(r.why==="full")return g.full()&&!w&&r.res===2;return true},
+ start(c){const me=c.me===c.first?1:2;let g=new Caro(ON,c.o.bl),fin=false,bad=false;const m=shell("Cờ caro online",c.back,[row(me,esc(c.names[c.me]),"Elo "+c.elos[c.me]),row(3-me,esc(c.names[1-c.me]),"Elo "+c.elos[1-c.me])],'<button class="b s m" id="dr">Xin hòa</button><button class="b s m" id="rg">Đầu hàng</button>');$$(".ck",m).forEach(x=>x.hidden=false);$("#dr").onclick=c.ctl.draw;$("#rg").onclick=c.ctl.resign;
+  const B=Board($("#b"),ON,i=>{g.put(i,me);snd.put();const w=g.line(i),f=g.full();show();c.ctl.send(String(i),w?{res:"me",why:"five"}:f?{res:"draw",why:"full"}:null)});
+  const show=()=>{const my=(g.mv.length%2?2:1)===me;B.draw(g,!fin&&!bad&&my,me);turn(m,fin?null:my,fin?"Ván đã xong.":my?"Đến lượt em.":"Đến lượt bạn.")};show();
+  return{sync(r,force){fin=r.st==="end";const x=play(r);if(!x){if(!bad){bad=true;toast("Nước đi của bạn không hợp lệ. Ván này không tính Elo.",5000)}show();return}if(force||x.mv.length!==g.mv.length){if(x.mv.length<g.mv.length&&!force)return;g=x;if(g.mv.length&&!force)snd.put();show()}else if(fin)show();if(fin)$$("#dr,#rg",m).forEach(b=>b.disabled=true)},
+   clock(L){[0,1].forEach(i=>{const e=$(i===c.me?".k0":".k1",m);e.textContent=GX.mmss(L[i]);e.classList.toggle("lo",L[i]<30000)})}}}};
+home();
+</script></body></html>

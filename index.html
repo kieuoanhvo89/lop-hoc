@@ -3023,7 +3023,7 @@ ACT.authcode=async()=>{if(!needLic())return;const s=licState(),D=864e5,today=Mat
  const data=[s.plan||(IS_ADMIN?"admin":"ok"),u,exp,String(UID).slice(0,4)].join(",")+"|"+btoa(unescape(encodeURIComponent(JSON.stringify(bo)))),code=btoa(data).replace(/=+$/,"")+"."+await bgSign(data);
  modal(`<h2>🔑 Mã dùng trình soạn bài giảng AI</h2><p>Thầy/cô bấm <b>Sao chép mã</b>, mở trình soạn bài giảng AI rồi dán mã vào ô mở khóa.</p><textarea id="acode" readonly rows="3" style="width:100%;font-family:monospace">${code}</textarea><div class="row" style="margin-top:10px"><button id="acopy">Sao chép mã</button><a href="${AUTHOR_URL}" target="_blank" rel="noopener"><button type="button" class="sec">✨ Mở trình soạn</button></a><button class="sec" id="aclose">Đóng</button></div><p class="note">Mã dùng được đến ${fmtDay((exp+1)*D)} và chỉ dành cho tài khoản của thầy/cô. Hết hạn thì quay lại đây lấy mã mới.</p>`);
  $("aclose").onclick=()=>closeModal();$("acopy").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Đã sao chép mã.")}catch(e){$("acode").select();document.execCommand("copy");toast("Đã sao chép mã.")}}};
-const BUILD="1797511901";
+const BUILD="2026122619";
 function normEmail(e){e=String(e||"").trim().toLowerCase();let[l,d]=e.split("@");if(!d)return e.replace(/[^a-z0-9._@-]/g,"_");l=l.split("+")[0];if(d==="gmail.com"||d==="googlemail.com"){l=l.replace(/\./g,"");d="gmail.com"}return(l+"@"+d).replace(/[^a-z0-9._@-]/g,"_")}
 function chkVer(){if(location.protocol==="file:")return;fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=/const BUILD="(\d+)"/.exec(t);if(m&&m[1]!==BUILD&&!$("newv")){const d=document.createElement("div");d.id="newv";d.style.cssText="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:0 4px 16px #0005;cursor:pointer;font-weight:700";d.textContent="🔄 Có bản mới – bấm để tải lại";d.onclick=()=>location.reload();document.body.appendChild(d)}}).catch(()=>{})}
 setInterval(chkVer,1800000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)chkVer()});
@@ -3519,6 +3519,11 @@ function mDraw(){const v=$("tv");if(!v||(T.tab!=="tl"&&T.tab!=="bt"))return;cons
 ACT.mtf=d=>{MT.f=d.f;mDraw()};
 ACT.mtx=d=>{MT.x=d.x==="1";mDraw()};
 const BIG=[
+ {id:"covua",title:"Cờ vua",emoji:"♞",cat:"Trò chơi tuổi thơ",desc:"Đấu với máy (4 mức) hoặc với bạn cùng học đang online, có đồng hồ và điểm Elo.",c:["#4b362a","#a66e47"]},
+ {id:"caro",title:"Cờ caro",emoji:"⭕",cat:"Trò chơi tuổi thơ",desc:"Năm quân thẳng hàng là thắng. Đấu với máy (3 mức) hoặc với bạn cùng học đang online, có điểm Elo.",c:["#2f4bb8","#d6324a"]},
+ {id:"keo",title:"Kẹo ngọt",emoji:"🍬",cat:"Trò chơi tuổi thơ",desc:"Ghép 3 viên kẹo giống nhau để làm nhiệm vụ. 30 màn, có bảng điểm cao online.",c:["#ff7fb4","#ffc46b"]},
+ {id:"kimcuong",title:"Nối kim cương",emoji:"💎",cat:"Trò chơi tuổi thơ",desc:"Ghép 3 viên cùng loại trước khi hết giờ, càng lên cấp càng nhanh. Có bảng điểm cao online.",c:["#3b2a7a","#7de0d0"]},
+ {id:"gach",title:"Xếp gạch cổ điển",emoji:"🧱",cat:"Trò chơi tuổi thơ",desc:"Xếp kín hàng ngang để ghi điểm, gạch rơi nhanh dần. Có bảng điểm cao online.",c:["#1d4a3e","#f3c13a"]},
  {id:"rush",title:"Giải cứu xe đỏ",emoji:"🚗",cat:"Rèn tư duy",desc:"Kéo các xe tiến hoặc lùi để mở đường cho xe đỏ thoát ra. 30 màn, có gợi ý.",c:["#ef4444","#f59e0b"]},
  {id:"code",title:"Giải mã khóa",emoji:"🔐",cat:"Rèn tư duy",desc:"Suy luận từ các gợi ý để tìm mã khóa 3–5 chữ số. 30 màn.",c:["#2f6fe0","#7c3aed"]},
  {id:"sand",title:"Sandwich Sudoku",emoji:"🥪",cat:"Rèn tư duy",desc:"Điền số vào bảng 4×4 và 6×6 theo tổng các số nằm giữa số 1 và số lớn nhất. 30 màn.",c:["#10b981","#0ea5e9"]},

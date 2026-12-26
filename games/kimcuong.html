@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nối kim cương</title><link rel="stylesheet" href="gx.css">
+<style>
+:root{--bg:#160f2e;--fg:#f3edff;--mut:#b5a8d8;--pan:#2a2050;--ln:#46397a;--pr:#7de0d0;--prf:#0d2b2a;--ac:#ff6b9a;--fr:#3a2d6b;color-scheme:dark}
+body{background:radial-gradient(120% 60% at 50% 0,#3b2a7a,transparent),#160f2e;background-attachment:fixed}
+.pg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.cvw{width:min(100%,calc(100dvh - 235px),640px);min-width:260px;border-radius:18px;overflow:hidden;box-shadow:0 0 0 5px var(--fr),0 14px 34px #0004;background:var(--fr)}
+canvas.g{display:block;width:100%;touch-action:none}
+.st{display:flex;gap:8px;width:min(100%,640px)}.st>div{flex:1;background:var(--pan);border-radius:14px;padding:4px 10px;text-align:center;min-width:0}.st small{display:block;color:var(--mut);font-size:14px;line-height:1.2}.st b{font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tm{width:min(100%,640px);height:16px;border-radius:9px;background:#ffffff1c;overflow:hidden}.tm i{display:block;height:100%;width:100%;border-radius:9px;background:var(--pr);transform-origin:left}.tm.lo i{background:var(--ac)}
+</style></head><body><div id="app"></div>
+<script src="gx.js"></script><script src="gnet.js"></script><script src="m3.js"></script>
+<script>
+const{$,$$,esc,box,toast,ask,snd,ls,fmt}=GX;
+const exit=()=>{GX.exit()};
+const after=r=>!r.on?(r.e?r.e:NET.need()):r.rec?`Kỷ lục mới của em! Em đang đứng hạng <b>${r.rank}</b>.`:`Kỷ lục của em là <b>${fmt(r.best)}</b>, hạng ${r.rank}.`;
+const COL=["#f0384f","#ff9a2e","#ffe14d","#2fc77a","#3fa2ff","#c06bff"];
+const HELP=`<h2>Cách chơi Nối kim cương</h2><ul><li>Đổi chỗ hai viên kề nhau để có <b>3 viên cùng loại thẳng hàng</b>.</li><li>Thanh thời gian vơi dần. Mỗi lần ghép được sẽ cộng thêm giờ.</li><li>Đủ điểm thì lên cấp: được cộng giờ, nhưng thời gian vơi nhanh hơn.</li><li><b>4 viên</b> tạo viên nổ cả hàng hoặc cả cột, <b>hình L hoặc T</b> tạo viên nổ 9 ô, <b>5 viên</b> tạo ngọc cầu vồng lấy hết một màu.</li><li>Nổ dây chuyền được nhân điểm.</li></ul>`;
+const mix=(h,k)=>{const n=parseInt(h.slice(1),16),f=v=>Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
+const reg=(n,r,a0,sx)=>Array.from({length:n},(_,i)=>{const a=a0+i*2*Math.PI/n;return[50+r*Math.cos(a)*(sx||1),50+r*Math.sin(a)]});
+const PO=[reg(8,39,Math.PI/8),[[50,9],[78,34],[82,60],[66,85],[34,85],[18,60],[22,34]],[[50,8],[88,50],[50,92],[12,50]],[[30,14],[70,14],[86,30],[86,70],[70,86],[30,86],[14,70],[14,30]],[[27,18],[73,18],[91,42],[50,90],[9,42]],[[50,9],[90,80],[10,80]]];
+function draw(g,c,s){if(c<0){const G=g.createConicGradient(0,50,50);[...COL,COL[0]].forEach((k,i)=>G.addColorStop(i/6,k));g.fillStyle=G;g.beginPath();g.arc(50,50,38,0,7);g.fill();g.fillStyle="#fffc";g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?11:27;g.lineTo(50+r*Math.cos(a),50+r*Math.sin(a))}g.fill();return}
+ const P=PO[c],k=COL[c],cx=P.reduce((a,p)=>a+p[0],0)/P.length,cy=P.reduce((a,p)=>a+p[1],0)/P.length,I=P.map(p=>[cx+(p[0]-cx)*.56,cy+(p[1]-cy)*.56]),path=Q=>{g.beginPath();Q.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()};
+ if(s===3){g.strokeStyle=mix(k,.6);g.lineWidth=5;g.setLineDash([9,6]);g.beginPath();g.arc(50,50,46,0,7);g.stroke();g.setLineDash([]);g.save();g.translate(50,50);g.scale(.84,.84);g.translate(-50,-50)}
+ g.lineJoin="round";g.fillStyle="#0004";g.save();g.translate(0,4);path(P);g.fill();g.restore();P.forEach((p,i)=>{const j=(i+1)%P.length,q=P[j],a=Math.atan2((p[1]+q[1])/2-cy,(p[0]+q[0])/2-cx),l=Math.cos(a+Math.PI*.7);g.fillStyle=mix(k,l>0?l*.5:l*.5);g.strokeStyle=g.fillStyle;g.lineWidth=1;path([p,q,I[j],I[i]]);g.fill();g.stroke()});
+ const G=g.createLinearGradient(25,20,75,80);G.addColorStop(0,mix(k,.62));G.addColorStop(1,k);g.fillStyle=G;path(I);g.fill();g.strokeStyle=mix(k,-.45);g.lineWidth=2.500;path(P);g.stroke();
+ if(s===1||s===2){g.save();path(P);g.clip();g.fillStyle="#fffe";s===1?(g.fillRect(0,44,100,12),g.fillRect(0,28,100,5),g.fillRect(0,67,100,5)):(g.fillRect(44,0,12,100),g.fillRect(28,0,5,100),g.fillRect(67,0,5,100));g.restore()}
+ g.fillStyle="#fffb";g.beginPath();g.ellipse(cx-14,cy-16,7,3.500,-.7,0,7);g.fill();if(s===3)g.restore()}
+let V=null,loop=0;const kill=()=>{if(V)V.kill();V=null;clearInterval(loop)};
+const icon=c=>{const t=document.createElement("canvas");t.width=t.height=124;const g=t.getContext("2d");g.scale(1.24,1.24);draw(g,c,0);t.style.cssText="width:62px;height:62px";return t};
+function home(){kill();const a=GX.app();a.innerHTML="";a.appendChild(GX.head("",exit,HELP));const m=document.createElement("div");m.className="home";m.innerHTML=`<div class="hero"><div class="rw ics"></div><h1>Nối kim cương</h1><p>Ghép 3 viên cùng loại trước khi hết giờ và giành hạng cao trong bảng điểm của lớp.</p></div><div class="st" style="width:100%"><div><small>Kỷ lục của em trên máy này</small><b>${fmt(ls.get("hi_kimcuong",0))}</b></div></div><button class="b" id="go">Bắt đầu</button><button class="b s" id="tp">Bảng điểm cao</button>`;a.appendChild(m);[0,2,4].forEach(c=>$(".ics",m).appendChild(icon(c)));$("#go").onclick=play;$("#tp").onclick=()=>NET.board("kimcuong","Bảng điểm cao Nối kim cương")}
+const goal=l=>Math.round((1200*l+350*l*(l-1))/50)*50;/* tổng điểm cần để qua cấp l */
+function play(){kill();const M=new M3({K:6}),MAX=60;let t=MAX,sc=0,lv=1,over=false,pause=false,last=performance.now();const a=GX.app();a.innerHTML="";a.appendChild(GX.head("Nối kim cương",async()=>{if(over||!sc)return home();stop(true);if(await ask("Dừng ván này?","Dừng và lưu điểm","Chơi tiếp"))end();else stop(false)},HELP));
+ const m=document.createElement("div");m.className="pg";m.innerHTML=`<div class="st"><div><small>Điểm</small><b id="sc"></b></div><div><small>Cấp</small><b id="lv"></b></div><div><small>Lên cấp ở</small><b id="nx"></b></div></div><div class="tm" role="timer"><i></i></div><div class="cvw"><canvas class="g" aria-label="Bàn kim cương"></canvas></div><div class="bar"><button class="b s m" id="hi">Gợi ý, trừ 3 giây</button><button class="b s m" id="ps">Tạm dừng</button></div>`;a.appendChild(m);
+ const cw=$(".cvw",m);const stop=p=>{pause=p;V.on=!p&&!over;cw.style.visibility=p?"hidden":"";$("#ps").textContent=p?"Chơi tiếp":"Tạm dừng";last=performance.now()};
+ const ui=()=>{$("#sc").textContent=fmt(sc);$("#lv").textContent=lv;$("#nx").textContent=fmt(goal(lv))};
+ V=M3View($("canvas.g"),M,draw,{a:"#221945",b:"#2b2156",sel:"#fff",col:{...COL,"-1":"#fff"},idle:6000,onClear(e){sc+=e.pts;t=Math.min(MAX,t+.55*e.cells.length*Math.max(.45,1-lv*.035));while(sc>=goal(lv)){lv++;t=Math.min(MAX,t+18);toast("Lên cấp "+lv+"!");snd.bell()}ui()}});
+ $("#hi").onclick=()=>{if(!pause&&!over){t-=3;V.hint()}};$("#ps").onclick=()=>{if(!over)stop(!pause)};document.onvisibilitychange=()=>{if(document.hidden&&!over&&!pause&&m.isConnected)stop(true)};
+ loop=setInterval(()=>{const n=performance.now(),d=(n-last)/1000;last=n;if(pause||over||$(".ov"))return;t-=d*(1+(lv-1)*.14);const b=$(".tm i",m);if(!b)return;b.style.transform=`scaleX(${Math.max(0,t/MAX)})`;$(".tm",m).classList.toggle("lo",t<12);if(t<=0&&!V.busy())end()},100);ui();
+ function end(){if(over)return;over=true;V.on=false;clearInterval(loop);cw.style.visibility="";snd.lose();const b=box(`<h2>Hết ván</h2><div class="big">${fmt(sc)}</div><p>Em đạt cấp ${lv}.</p><p class="n" id="rk">Đang lưu điểm…</p><div class="rw"><button class="b gw ag">Chơi lại</button><button class="b s gw tp">Bảng điểm</button><button class="b s gw hm">Về đầu</button></div>`,{keep:1});$(".ag",b).onclick=()=>{b.remove();play()};$(".tp",b).onclick=()=>NET.board("kimcuong","Bảng điểm cao Nối kim cương");$(".hm",b).onclick=()=>{b.remove();home()};NET.submit("kimcuong",sc,lv).then(r=>{if(r.rec)GX.confetti();const e=$("#rk",b);if(e)e.innerHTML=after(r)})}}
+home();
+</script></body></html>

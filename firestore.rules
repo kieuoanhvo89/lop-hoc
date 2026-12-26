@@ -227,5 +227,45 @@ service cloud.firestore {
       allow update: if signed() && resource.data.to == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
       allow delete: if signed() && (resource.data.to == request.auth.uid || resource.data.teacherId == request.auth.uid);
     }
+    /* ===== Trò chơi tuổi thơ: bảng điểm cao / Elo, phòng đấu, bạn đang online. Chỉ học sinh cùng một giáo viên thấy nhau. ===== */
+    function gt() { return me().teacherId; }
+    function gRoom(r) { return get(/databases/$(db)/documents/grooms/$(r)).data; }
+    /* điểm cao: đúng tên mình, số nguyên, phải cao hơn điểm cũ */
+    function gScore(o, n) { return n.keys().hasOnly(['n','s','l','at']) && n.n == me().name && n.s is int && n.s > o.get('s', 0) && n.s <= 100000000 && n.l is int && n.at == request.time; }
+    /* Elo: phải dẫn tới một phòng đấu đã kết thúc của chính mình, mới hơn lần trước, mỗi ván đổi không quá 32 điểm và đúng chiều thắng/thua */
+    function gElo(id, o, n, r) { return n.keys().hasOnly(['n','e','w','l','d','at','r']) && n.n == me().name && r.tid + '_' + r.g == id && r.st == 'end' && r.res >= 0 && request.auth.uid in r.p && n.at == r.endAt && n.at > o.get('at', timestamp.value(0)) && n.e is int && n.e >= 100 && n.e <= o.get('e', 1000) + 32 && n.e >= o.get('e', 1000) - 32 && n.w + n.l + n.d == o.get('w', 0) + o.get('l', 0) + o.get('d', 0) + 1 && (r.res == 2 || (r.p[r.res] == request.auth.uid ? n.e >= o.get('e', 1000) : n.e <= o.get('e', 1000))); }
+    function gTop(id, o, n) { return id.matches('.*_(covua|caro)') ? gElo(id, o, n, gRoom(n.r)) : gScore(o, n); }
+    match /gtop/{id} {
+      allow get: if signed() && id.matches(gt() + '_[a-z]+');
+      allow create: if signed() && id.matches(gt() + '_[a-z]+') && request.resource.data.keys().hasOnly(['tid','m']) && request.resource.data.tid == gt() && request.resource.data.m.keys().hasOnly([request.auth.uid]) && gTop(id, {}, request.resource.data.m[request.auth.uid]);
+      allow update: if signed() && (resource.data.tid == request.auth.uid || (id.matches(gt() + '_[a-z]+') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m']) && request.resource.data.m.diff(resource.data.m).affectedKeys().hasOnly([request.auth.uid]) && gTop(id, resource.data.m.get(request.auth.uid, {}), request.resource.data.m[request.auth.uid])));
+      allow delete: if signed() && resource.data.tid == request.auth.uid;
+    }
+    match /gpres/{uid} {
+      allow read: if signed() && resource.data.tid == gt();
+      allow create, update: if signed() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['tid','n','g','at','st']) && request.resource.data.tid == gt() && request.resource.data.n == me().name && request.resource.data.g is string && request.resource.data.g.size() <= 12;
+      allow delete: if signed() && request.auth.uid == uid;
+    }
+    match /grooms/{id} {
+      allow read: if signed() && (resource == null || request.auth.uid in resource.data.p || resource.data.tid == gt());
+      allow create: if signed() && request.resource.data.keys().hasOnly(['tid','g','p','n','e','to','st','o','f','mv','tn','at']) && request.resource.data.tid == gt() && request.resource.data.p == [request.auth.uid] && request.resource.data.n == [me().name] && request.resource.data.st == 'wait' && request.resource.data.mv.size() == 0 && request.resource.data.o.size() <= 4;
+      allow update: if signed() && (
+        /* vào phòng đang chờ */
+        (resource.data.st == 'wait' && request.resource.data.st == 'play' && resource.data.tid == gt() && !(request.auth.uid in resource.data.p) && (resource.data.to == '' || resource.data.to == request.auth.uid) && request.resource.data.p == resource.data.p.concat([request.auth.uid]) && request.resource.data.n == resource.data.n.concat([me().name]) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p','n','e','st','tn','rm','at']))
+        /* đi một nước: đúng lượt, thêm đúng một nước; nước cuối có thể báo thắng hoặc hòa */
+        || (resource.data.st == 'play' && resource.data.p[resource.data.tn] == request.auth.uid && request.resource.data.mv.size() == resource.data.mv.size() + 1 && request.resource.data.mv.size() <= 700 && request.resource.data.tn == 1 - resource.data.tn && request.resource.data.at == request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mv','tn','rm','at','dr','st','res','why','endAt'])
+            && (request.resource.data.st == 'play' || (request.resource.data.st == 'end' && request.resource.data.endAt == request.time && ((request.resource.data.res == resource.data.tn && request.resource.data.why in ['mate','five']) || (request.resource.data.res == 2 && request.resource.data.why in ['stale','thin','fifty','rep','full'])))))
+        /* xin hòa */
+        || (resource.data.st == 'play' && request.auth.uid in resource.data.p && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dr']) && (request.resource.data.dr == -1 || resource.data.p[request.resource.data.dr] == request.auth.uid))
+        /* kết thúc không qua nước đi: đầu hàng (chỉ tự thua), nhận lời hòa, hết giờ, hủy ván mới bắt đầu */
+        || (resource.data.st == 'play' && request.auth.uid in resource.data.p && request.resource.data.st == 'end' && request.resource.data.endAt == request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st','res','why','endAt'])
+            && ((request.resource.data.why == 'resign' && request.resource.data.res in [0,1] && resource.data.p[request.resource.data.res] != request.auth.uid)
+             || (request.resource.data.why == 'abort' && request.resource.data.res == -1 && resource.data.mv.size() < 2)
+             || (request.resource.data.why == 'agree' && request.resource.data.res == 2 && resource.data.get('dr', -1) in [0,1] && resource.data.p[resource.data.dr] != request.auth.uid)
+             || (request.resource.data.why == 'time' && request.resource.data.res == 1 - resource.data.tn && (resource.data.p[resource.data.tn] == request.auth.uid || request.time.toMillis() > resource.data.at.toMillis() + resource.data.rm[resource.data.tn]))))
+        /* sau ván: đánh dấu đã tính Elo, mời chơi lại */
+        || (resource.data.st == 'end' && request.auth.uid in resource.data.p && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sd','nx'])));
+      allow delete: if signed() && (resource.data.tid == request.auth.uid || (resource.data.st == 'wait' && (resource.data.p[0] == request.auth.uid || resource.data.to == request.auth.uid)) || (request.auth.uid in resource.data.p && ((resource.data.st == 'end' && resource.data.get('sd', []).size() >= 2) || request.time.toMillis() > resource.data.at.toMillis() + 86400000)));
+    }
   }
 }
