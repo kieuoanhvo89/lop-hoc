@@ -5024,7 +5024,7 @@ async function scriptVer(u){if(SCV[u])return SCV[u];let v=1;try{const r=await fe
 /* kiểm tra trước khi gửi: trả về null nếu được, hoặc câu giải thích */
 async function rpFileCheck(list){if(!list.length)return null;const c=mailCfg()||{};
  if(!c.u||!APPS_RE.test(c.u))return"Gửi kèm tệp cần “cầu gửi thư” Apps Script trên Gmail của cô (EmailJS miễn phí không cho đính kèm). Cô vào trang Các lớp → khung Email → “📎 Hướng dẫn gửi kèm PDF” để cài (làm một lần, khoảng 5 phút).";
- const v=await scriptVer(c.u);if(v<2&&(list.length>1||list.some(f=>f.mt!=="application/pdf")))return"Mã Apps Script cô đang dùng là bản cũ, chỉ gửi kèm được 1 file PDF. Muốn gửi nhiều tệp hoặc ảnh, cô cập nhật mã: trang Các lớp → khung Email → “📎 Hướng dẫn gửi kèm PDF” → mục “Đã cài mã cũ”.";
+ const v=await scriptVer(c.u);if(v<2)return"Mã Apps Script cô đang dùng là bản cũ: thư kèm tệp sẽ mất bảng báo cáo (chỉ ra chữ thường) và chỉ kèm được 1 file PDF. Cô cập nhật mã một lần: trang Các lớp → khung Email → “📎 Hướng dẫn gửi kèm PDF” → mục “Đã cài mã cũ”. Nếu cần gửi ngay, cô bỏ tệp đính kèm (✕) thì thư vẫn ra bảng như cũ.";
  return null}
 const rpFileArg=list=>list.length?{files:list.map(f=>({fn:f.n,mt:f.mt,b:f.b})),pdf:(list.find(f=>f.mt==="application/pdf")||list[0]).b,fn:(list.find(f=>f.mt==="application/pdf")||list[0]).n}:{};
 function rpFileChips(id,act){const L=rpFiles(id);return L.length?L.map((f,i)=>`<span class="chip" style="margin:2px">${f.mt==="application/pdf"?"📄":"🖼"} ${esc(cut(f.n,34))} <span class="note">${fsz(f.size)}</span> <a class="lk" data-act="${act}" data-u="${esc(id)}" data-i="${i}" title="Bỏ tệp này">✕</a></span>`).join(""):'<span class="note">Chưa có tệp nào.</span>'}
