@@ -3821,10 +3821,21 @@ function gmParse(txt){txt=String(txt||"").trim();const out=[],bad=[];let arr=nul
   c?out.push(c):bad.push(i+1)});return{qs:out.slice(0,300),bad}}
 /* câu hỏi lấy từ các slide có đáp án của bài giảng (chỉ câu chữ, không có hình) */
 function gmFromLesson(L,only){return gmLessonItems(L).filter(x=>!only||only.has(x.i)).map(x=>x.c)}
+/* hình của đề (ảnh trích từ tài liệu, hình toán, svg) đi kèm câu hỏi để học sinh online thấy đề đầy đủ */
+function gmSlideFig(s){let v=null;try{v=visualOf(s)}catch(e){v=null}if(!v||!v.src)return null;const m=(LESSON.form&&LESSON.form.img)||"both",pick=s.pick;
+ if(/^data:image\/svg\+xml/.test(v.src)){let sp=null;const fg=()=>{if(s.fig&&typeof s.fig==="object")return{t:"fig",s:s.fig}};const sv=()=>{if(s.svg){try{const q=svgSpec({svg:s.svg});if(q)return{t:"fig",s:q}}catch(e){}}};
+  if(pick==="svg")sp=sv()||fg();else if(pick==="fig")sp=fg()||sv();else sp=(m!=="doc"&&s.fig)?(fg()||sv()):(sv()||fg());
+  return{f:sp&&gmFig(sp)?sp:null,src:v.src,ratio:v.ratio||4/3}}
+ const f=gmFig({t:"img",d:v.src});return{f:f||null,src:v.src,ratio:v.ratio||4/3}}
+function gmRaster(src,ratio){return new Promise(res=>{const im=new Image();im.onload=()=>{try{const r=ratio||((im.naturalWidth||4)/(im.naturalHeight||3));let w=640,h=Math.max(8,Math.round(w/r));if(h>640){h=640;w=Math.round(h*r)}let q=.78,out="";for(let i=0;i<8;i++){const c=document.createElement("canvas");c.width=Math.max(8,w);c.height=Math.max(8,h);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);out=c.toDataURL("image/jpeg",q);if(out.length<=110000)break;q=Math.max(.5,q-.1);w=Math.round(w*.85);h=Math.round(h*.85)}res(out.length<=150000?out:"")}catch(e){res("")}};im.onerror=()=>res("");im.src=src})}
+/* hình quá nặng hoặc vẽ không được thành hình gọn: thu nhỏ thành ảnh JPEG nhẹ rồi gắn vào câu */
+async function gmFixBig(items){for(const x of items){if(!x.c.f&&x.big){const d=await gmRaster(x.big.src,x.big.ratio);const f=d?gmFig({t:"img",d}):null;if(f)x.c.f=f}delete x.big}return items}
+async function gmFromLessonA(L,only){const it=gmLessonItems(L).filter(x=>!only||only.has(x.i));await gmFixBig(it);return it.map(x=>x.c)}
 function gmLessonItems(L){LESSON=L;STY=(L.form&&L.form.sty)||"sang";const out=[];
  L.slides.forEach((s,i)=>{const it=interactiveOf(i);if(!it||(it.kind==="mc"&&it.correct==null))return;const q=String(s.problem||s.title||"").replace(/\s+/g," ").trim();let r;
   if(it.kind==="mc"){if(!it.opts.some(x=>!/^[A-E]$/.test(String(x).trim())))return;r={q,o:it.opts,c:it.correct}}else r={q,a:it.answer};
-  const c=gmClean(r);if(c)out.push({i,c})});return out}
+  let fi=null;try{fi=gmSlideFig(s)}catch(e){fi=null}if(fi&&fi.f)r.f=fi.f;
+  const c=gmClean(r);if(c){const o={i,c};if(fi&&!c.f&&fi.src)o.big={src:fi.src,ratio:fi.ratio};out.push(o)}});return out}
 function gmLessonText(L){const skip=/^(img|image|fig|figure|svg|html|bg|logo|src|data|anim|steps?)$/i;let t="";
  L.slides.forEach((s,i)=>{const p=[];Object.keys(s).forEach(k=>{if(skip.test(k))return;const v=s[k];if(typeof v==="string"&&v.length<1200&&!/^data:/.test(v)&&v.trim())p.push(v.trim());else if(Array.isArray(v)&&v.every(x=>typeof x==="string"))p.push(v.filter(x=>x.length<600&&!/^data:/.test(x)).join("; "))});
   if(p.length)t+=`[Slide ${i+1}] ${p.join(" | ")}\n`});return t.slice(0,12000)}
@@ -3842,6 +3853,7 @@ NỘI DUNG BÀI HỌC:
 ${o.text}`}
 /* ---- ngân hàng câu hỏi (collection qbank) ---- */
 async function gmBankList(){return(await DB.list("qbank",[["teacherId","==",UID]])).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))}
+function gmTrimFigs(qs,lim){let sz=gmSz(qs);if(sz<=lim)return 0;let n=0;const idx=qs.map((x,i)=>({i,n:x.f?gmSz(x.f):0})).filter(x=>x.n).sort((a,b)=>b.n-a.n);for(const x of idx){if(sz<=lim)break;sz-=x.n;delete qs[x.i].f;n++}if(n)toast("Có "+n+" hình quá nặng nên các câu đó lưu không có hình.");return n}
 async function gmBankSave(id,title,qs,src){const now=Date.now();let old=null;if(id){try{old=await DB.get("qbank/"+id)}catch(e){}}
  const doc={teacherId:UID,title:String(title||"Bộ câu hỏi").trim().slice(0,100)||"Bộ câu hỏi",qs:qs.slice(0,300),src:src||(old&&old.src)||"tay",createdAt:(old&&old.createdAt)||now,updatedAt:now};const sz=gmSz(doc);if(sz>950000)throw new Error("Bộ câu hỏi quá nặng ("+Math.round(sz/1024)+" KB) vì nhiều hình. Cô tách thành 2 bộ hoặc bỏ bớt hình ở một số câu nhé.");id=id||nid();await DB.set("qbank/"+id,doc);return id}
 async function tabGame(){const v=$("tv");v.innerHTML='<p class="note">Đang tải…</p>';let err="";try{GM.bank=await gmBankList()}catch(e){GM.bank=[];err=authErr(e)}
@@ -3906,9 +3918,9 @@ ACT.gmpaste=()=>{const o=modal(`<h2>📋 Dán nhiều câu hỏi</h2><p class="n
 /* ---- lấy từ bài giảng ---- */
 ACT.gmles=async()=>{let ls=[];try{ls=(await DB.list("lessons",[["teacherId","==",UID]])).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))}catch(e){alert(authErr(e));return}
  if(!ls.length){alert("Cô chưa có bài giảng nào trong kho. Cô tải bài ở tab Bài giảng trước nhé.");return}
- const o=modal(`<h2>📖 Lấy câu hỏi từ bài giảng</h2><p class="note">Lấy các slide có câu hỏi và đáp án (trắc nghiệm có chữ hoặc điền đáp án). Câu có hình minh họa trong slide chỉ lấy phần chữ.</p><select id="gll">${ls.map(l=>`<option value="${l.id}">${esc(l.title||"Bài giảng")}</option>`).join("")}</select><div class="row" style="margin-top:10px"><button id="glok">Lấy câu hỏi và lưu</button><span class="note" id="glm"></span><button class="sec" onclick="closeModal()">Hủy</button></div>`);
- $("glok").onclick=async()=>{$("glok").disabled=true;$("glm").textContent="Đang đọc bài…";try{const L=await loadLesson($("gll").value),qs=gmFromLesson(L);if(!qs.length){$("glm").textContent="Bài này chưa có slide câu hỏi kèm đáp án bằng chữ. Cô thử “🤖 AI tạo câu hỏi” nhé.";$("glok").disabled=false;return}
-   await gmBankSave(null,ls.find(l=>l.id===$("gll").value).title||"Bài giảng",qs,"bai");o.remove();toast("Đã lưu "+qs.length+" câu vào ngân hàng.");gmRefresh()}catch(e){alert(authErr(e));$("glok").disabled=false}}};
+ const o=modal(`<h2>📖 Lấy câu hỏi từ bài giảng</h2><p class="note">Lấy các slide có câu hỏi và đáp án (trắc nghiệm có chữ hoặc điền đáp án). Hình minh họa của đề (nếu có) được lấy kèm theo câu hỏi.</p><select id="gll">${ls.map(l=>`<option value="${l.id}">${esc(l.title||"Bài giảng")}</option>`).join("")}</select><div class="row" style="margin-top:10px"><button id="glok">Lấy câu hỏi và lưu</button><span class="note" id="glm"></span><button class="sec" onclick="closeModal()">Hủy</button></div>`);
+ $("glok").onclick=async()=>{$("glok").disabled=true;$("glm").textContent="Đang đọc bài…";try{const L=await loadLesson($("gll").value),qs=await gmFromLessonA(L);if(!qs.length){$("glm").textContent="Bài này chưa có slide câu hỏi kèm đáp án bằng chữ. Cô thử “🤖 AI tạo câu hỏi” nhé.";$("glok").disabled=false;return}
+   gmTrimFigs(qs,900000);await gmBankSave(null,ls.find(l=>l.id===$("gll").value).title||"Bài giảng",qs,"bai");o.remove();toast("Đã lưu "+qs.length+" câu vào ngân hàng.");gmRefresh()}catch(e){alert(authErr(e));$("glok").disabled=false}}};
 /* ---- AI tạo câu hỏi: lời nhắc dán sang Claude, dán kết quả về ---- */
 ACT.gmai=async()=>{let ls=[];try{ls=(await DB.list("lessons",[["teacherId","==",UID]])).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))}catch(e){}
  const o=modal(`<h2>🤖 AI tạo câu hỏi từ bài học</h2><p class="note">Lớp học soạn sẵn lời nhắc từ nội dung bài. Cô chép lời nhắc, dán sang Claude, rồi dán kết quả Claude trả về vào ô ở bước ②.</p>
@@ -4137,7 +4149,7 @@ ACT.gmsetup=async d=>{if(GM.busy||GMB||GMH)return;GM.busy=true;toast("Đang chu�
  o.addEventListener("change",e=>{const t=e.target;if(t.name==="gmm"){S.mode=t.value;rosUI();render()}else if(t.name==="gmw"){S.who=t.value;rosUI();render()}else if(t.id==="gms_cls"){S.cls=t.value;loadSl()}else if(t.id==="gms_hcl"){S.hcl=t.value}else if(t.classList.contains("gms_sc")){const ck=[...o.querySelectorAll(".gms_sc:checked")];if(ck.length+(el("gms_man")?el("gms_man").value.split(/\r?\n/).filter(x=>x.trim()).length:0)>14){t.checked=false;toast("Mỗi lượt chọn tối đa 14 em.")}S.pick[S.cls]=new Set([...o.querySelectorAll(".gms_sc:checked")].map(c=>c.value));scInfo()}else if(t.id==="gms_tn")S.tn=+t.value;else if(t.id==="gms_len")S.len=+t.value;else if(t.classList.contains("gms_set")||t.id==="gms_les")info()});
  o.addEventListener("input",e=>{if(e.target.classList.contains("gms_nm"))S.names[+e.target.dataset.i]=e.target.value;else if(e.target.id==="gms_man")scInfo()});
  el("gms_go").onclick=async()=>{el("gms_go").disabled=true;try{let qs=pre?pre.qs.slice():[],title=pre?pre.title||"":"";o.querySelectorAll(".gms_set:checked").forEach(c=>{const b=bank.find(x=>x.id===c.value);if(b){qs=qs.concat((b.qs||[]).map(gmClean).filter(Boolean));title=title||b.title}});
-   const lid=el("gms_les").value;if(lid){const L=await loadLesson(lid);qs=qs.concat(gmFromLesson(L));title=title||(ls.find(l=>l.id===lid)||{}).title||""}
+   const lid=el("gms_les").value;if(lid){const L=await loadLesson(lid);qs=qs.concat(await gmFromLessonA(L));title=title||(ls.find(l=>l.id===lid)||{}).title||""}
    if(qs.length<4){toast("Cô chọn ít nhất 4 câu hỏi (từ ngân hàng hoặc bài giảng) nhé.");el("gms_go").disabled=false;return}
    let roster=null;if(stuOn()){const nm=curNames();if(nm.length<2){toast("Cô chọn (hoặc gõ) ít nhất 2 em nhé.");el("gms_go").disabled=false;return}
     const t0=typ();roster=t0==="race"||t0==="shoot"||t0==="pts"?nm.map((n,j)=>({n,c:gmCol(j)})):gmShuf(nm).map((n,j)=>({n,tm:j%2,c:GM_COL[j%2]}))}
@@ -4153,7 +4165,7 @@ ACT.gmsetup=async d=>{if(GM.busy||GMB||GMH)return;GM.busy=true;toast("Đang chu�
 /* nút “🎮 Tạo game” trên mỗi bài giảng: cô tick câu hỏi, chọn game, rồi sang cài đặt cách chơi */
 ACT.lessongame=async d=>{if(GM.busy||GMB||GMH)return;GM.busy=true;toast("Đang đọc bài giảng…");let L,l;
  try{[l,L]=await Promise.all([DB.get("lessons/"+d.id),loadLesson(d.id)])}catch(e){alert("Chưa mở được bài giảng: "+authErr(e));return}finally{GM.busy=false}
- const it=gmLessonItems(L),all=qsInfo(L),skip=Math.max(0,all.length-it.length);
+ const it=await gmFixBig(gmLessonItems(L)),all=qsInfo(L),skip=Math.max(0,all.length-it.length);
  if(!it.length){alert("Bài này chưa có câu hỏi trắc nghiệm (có đủ nội dung phương án) hoặc câu điền đáp án nên chưa làm game được. Cô nhờ AI soạn thêm các slide câu hỏi kèm đáp án nhé.");return}
  let k="car";const title=(l&&l.title)||"Bài giảng";
  const o=modal(`<h2>🎮 Tạo game thi đua từ “${esc(title)}”</h2><label class="l">1. Chọn game</label><div class="row" id="lg_k"></div><p class="note" id="lg_d"></p>
