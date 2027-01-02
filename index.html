@@ -18,6 +18,7 @@ input,select,textarea{font:inherit;width:100%;padding:10px 12px;border:2px solid
 input[type=checkbox],input[type=radio]{width:auto;padding:0;margin:0 6px 0 0;vertical-align:middle;accent-color:#2f6fe0}
 textarea{min-height:110px}label.l{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.note{font-size:13px;color:var(--mu)}.grow{flex:1}
+.pww{position:relative}.pww input{padding-right:48px}.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;padding:6px 10px;background:transparent;border:0;color:var(--mu,#64748b);font-size:18px;line-height:1;cursor:pointer}.pweye.on{color:var(--pr)}
 .hide{display:none!important}a.lk{color:var(--pr);cursor:pointer;font-weight:700}
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
 .top img{height:38px;width:38px;border-radius:50%}.top b{font-size:16px}
@@ -1730,7 +1731,7 @@ function fbAdapter(){firebase.initializeApp(FB_CFG);const auth=firebase.auth(),f
  const q=(p,w)=>{let c=fs.collection(p);(w||[]).forEach(x=>c=c.where(x[0],x[1],x[2]));return c};const OKID=/^[\p{L}\p{N}_.:@+=~-]{1,200}$/u,dd=s=>({...s.data(),id:s.id});
  return{onAuth:cb=>auth.onAuthStateChanged(u=>cb(u?{uid:u.uid,anon:u.isAnonymous,email:u.email,verified:u.emailVerified}:null)),signIn:(e,p)=>auth.signInWithEmailAndPassword(e,p),signAnon:()=>auth.signInAnonymously(),
   async resetPw(e,cur,nw){if(!sec)sec=firebase.initializeApp(FB_CFG,"sec");const a=sec.auth();const c=await a.signInWithEmailAndPassword(e,cur);await c.user.updatePassword(nw);await a.signOut()},
-  signUp:async(e,p)=>{auth.languageCode="vi";return(await auth.createUserWithEmailAndPassword(e,p)).user.uid},isVerified:()=>auth.currentUser.emailVerified,sendVerify:()=>{auth.languageCode="vi";return auth.currentUser.sendEmailVerification()},async reloadUser(){await auth.currentUser.reload();await auth.currentUser.getIdToken(true);return auth.currentUser.emailVerified},signOut:()=>auth.signOut(),changePw:p=>auth.currentUser.updatePassword(p),
+  signUp:async(e,p)=>{auth.languageCode="vi";return(await auth.createUserWithEmailAndPassword(e,p)).user.uid},isVerified:()=>auth.currentUser.emailVerified,sendVerify:()=>{auth.languageCode="vi";return auth.currentUser.sendEmailVerification()},async reloadUser(){await auth.currentUser.reload();await auth.currentUser.getIdToken(true);return auth.currentUser.emailVerified},sendReset:e=>{auth.languageCode="vi";return auth.sendPasswordResetEmail(e)},signOut:()=>auth.signOut(),changePw:p=>auth.currentUser.updatePassword(p),
   async createUser(e,p){if(!sec)sec=firebase.initializeApp(FB_CFG,"sec");const a=sec.auth();const r=await a.createUserWithEmailAndPassword(e,p);await a.signOut();return r.user.uid},
   async removeUser(e,p){if(!sec)sec=firebase.initializeApp(FB_CFG,"sec");const a=sec.auth();try{const r=await a.signInWithEmailAndPassword(e,p);await r.user.delete();return"ok"}catch(x){try{await a.signOut()}catch(_){}return String(x.code||x.message||"err")}},
   get:async p=>{const s=await fs.doc(p).get();return s.exists&&OKID.test(s.id)?dd(s):null},set:(p,d)=>fs.doc(p).set(d),update:(p,d)=>fs.doc(p).update(d),del:p=>fs.doc(p).delete(),
@@ -1738,17 +1739,33 @@ function fbAdapter(){firebase.initializeApp(FB_CFG);const auth=firebase.auth(),f
   onDoc:(p,cb,er)=>fs.doc(p).onSnapshot(s=>cb(s.exists&&OKID.test(s.id)?dd(s):null),er),onList:(p,w,cb,er)=>q(p,w).onSnapshot(s=>cb(s.docs.filter(s=>OKID.test(s.id)).map(dd)),er)}}
 
 /* ===== Đăng nhập ===== */
+/* ô mật khẩu có nút 👁 hiện/ẩn, và "Quên mật khẩu?" */
+const pwBox=(id,ac)=>`<div class="pww"><input id="${id}" type="password" autocomplete="${ac}"><button type="button" class="pweye" data-act="pweye" data-for="${id}" title="Hiện mật khẩu" aria-label="Hiện mật khẩu">👁</button></div>`;
+ACT.pweye=d=>{const i=$(d.for),b=document.querySelector('.pweye[data-for="'+d.for+'"]');if(!i)return;const show=i.type==="password";i.type=show?"text":"password";if(b){b.textContent=show?"🙈":"👁";b.title=b.ariaLabel=show?"Ẩn mật khẩu":"Hiện mật khẩu";b.classList.toggle("on",show)}try{i.focus()}catch(e){}};
+ACT.forgot=()=>{const u=($("lu")&&$("lu").value||"").trim(),em=u.includes("@")?u:"";
+ const o=modal(`<h2>🔑 Quên mật khẩu</h2>
+ <div class="panel" style="margin:8px 0"><b>Giáo viên (đăng nhập bằng email)</b><p class="note" style="margin:6px 0">Nhập email đã đăng ký, hệ thống gửi thư có đường dẫn để đặt mật khẩu mới.</p>
+ <input id="fpe" type="email" placeholder="email@cua-co.com" autocomplete="email" value="${esc(em)}"><div class="row" style="margin-top:10px"><button id="fpg">Gửi thư đặt lại mật khẩu</button><span class="note" id="fpm"></span></div></div>
+ <div class="panel" style="margin:8px 0"><b>Em học sinh</b><p class="note" style="margin:6px 0">Tài khoản của em do giáo viên tạo nên không có email để gửi thư. Em nhờ giáo viên xem hoặc đổi mật khẩu giúp: giáo viên vào tab <b>Lớp học</b> → lớp của em → cột <b>Mật khẩu</b> (bấm “Xem”) hoặc nút <b>Đổi MK</b>.</p></div>
+ <div class="row"><button class="sec" onclick="closeModal()">Đóng</button></div>`);
+ const go=async()=>{const e=$("fpe").value.trim().toLowerCase(),m=$("fpm");if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){m.textContent="Nhập đúng địa chỉ email.";return}
+  if(e.endsWith("@"+EMAIL_DOM)){m.textContent="Đây là tài khoản học sinh, em nhờ giáo viên đổi mật khẩu nhé.";return}
+  $("fpg").disabled=true;m.textContent="Đang gửi…";
+  try{await DB.sendReset(e);m.textContent="Nếu email này đã đăng ký, thư đặt lại mật khẩu sẽ đến trong vài phút. Nhớ xem cả thư rác (Spam) nhé."}
+  catch(x){const c=String((x&&x.code)||"");if(c.includes("user-not-found"))m.textContent="Nếu email này đã đăng ký, thư đặt lại mật khẩu sẽ đến trong vài phút. Nhớ xem cả thư rác (Spam) nhé.";else if(c.includes("invalid-email"))m.textContent="Email chưa đúng.";else m.textContent=authErr(x)}
+  setTimeout(()=>{const b=$("fpg");if(b)b.disabled=false},8000)};
+ $("fpg").onclick=go;$("fpe").onkeydown=e=>{if(e.key==="Enter")go()};setTimeout(()=>{try{$("fpe").focus()}catch(e){}},50)};
 function viewLogin(){$("app").innerHTML=`<div class="wrap narrow"><div style="text-align:center">${logoImg().replace('<img','<img style="width:92px;height:92px;border-radius:50%"')}<h1>${esc(BRAND&&BRAND.n||"Lớp học trực tuyến")}</h1><p class="sub">Đăng nhập để vào lớp học</p></div>
  <div class="panel"><label class="l">Tên đăng nhập (hoặc email của cô)</label><input id="lu" autocomplete="username" autocapitalize="none">
- <label class="l">Mật khẩu</label><input id="lp" type="password" autocomplete="current-password">
- <div class="row" style="margin-top:14px"><button data-act="login" id="lgo">Đăng nhập</button><span class="note" id="lmsg"></span></div></div>
+ <label class="l">Mật khẩu</label>${pwBox("lp","current-password")}
+ <div class="row" style="margin-top:14px"><button data-act="login" id="lgo">Đăng nhập</button><span class="note" id="lmsg"></span><span class="grow"></span><a class="lk" data-act="forgot" style="font-weight:600">Quên mật khẩu?</a></div></div>
  <p class="note" style="text-align:center">Cô giáo mới? <a class="lk" data-act="tsign">Tạo tài khoản giáo viên</a></p></div>`;
  const go=e=>{if(e.key==="Enter")ACT.login()};$("lu").onkeydown=go;$("lp").onkeydown=go}
 ACT.login=async()=>{const u=$("lu").value,p=$("lp").value;if(!u.trim()||!p){$("lmsg").textContent="Nhập đủ tên đăng nhập và mật khẩu.";return}
  $("lgo").disabled=true;$("lmsg").textContent="Đang đăng nhập…";try{await DB.signIn(toEmail(u),p)}catch(e){$("lmsg").textContent=authErr(e);$("lgo").disabled=false}};
 ACT.tsign=()=>{$("app").innerHTML=`<div class="wrap narrow"><h1>Tạo tài khoản giáo viên</h1><p class="sub">Dùng email để đăng nhập sau này.</p><div class="panel">
  <label class="l">Họ tên</label><input id="sn" autocomplete="name"><label class="l">Email</label><input id="se" type="email" autocomplete="email">
- <label class="l">Mật khẩu (ít nhất 6 ký tự)</label><input id="spw" type="password" autocomplete="new-password">
+ <label class="l">Mật khẩu (ít nhất 6 ký tự)</label>${pwBox("spw","new-password")}
  <p class="note" style="margin-top:12px">Dùng thử đủ chức năng 30 ngày. Bằng việc tạo tài khoản, thầy/cô đồng ý với <a class="lk" data-act="terms">Điều khoản &amp; bảo mật</a>.</p><div class="row" style="margin-top:14px"><button data-act="tsign2" id="sgo">Tạo tài khoản</button><button class="sec" data-act="tback">Quay lại</button><span class="note" id="smsg"></span></div></div></div>`};
 ACT.tback=viewLogin;
 ACT.tsign2=async()=>{const n=$("sn").value.trim(),e=$("se").value.trim().toLowerCase(),p=$("spw").value;if(!n||!e.includes("@")||p.length<6){$("smsg").textContent="Nhập đủ họ tên, email, mật khẩu (≥ 6 ký tự).";return}
